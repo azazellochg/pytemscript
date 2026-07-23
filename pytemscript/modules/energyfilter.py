@@ -39,7 +39,7 @@ class EnergyFilter:
             raise NotImplementedError(self.__err_msg)
 
         self._check_range(self.__id + ".Slit.WidthRange", width)
-        body = RequestBody(attr=self.__id + ".Slit.Width", value=width)
+        body = RequestBody(attr=self.__id + ".Slit.Width", value=float(width))
         self.__client.call(method="set", body=body)
 
         ins = RequestBody(attr=self.__id + ".Slit.IsInserted", validator=bool)
@@ -70,7 +70,7 @@ class EnergyFilter:
             raise NotImplementedError(self.__err_msg)
 
         self._check_range(self.__id + ".Slit.WidthRange", value)
-        body = RequestBody(attr=self.__id + ".Slit.Width", value=value)
+        body = RequestBody(attr=self.__id + ".Slit.Width", value=float(value))
         self.__client.call(method="set", body=body)
 
     @property
@@ -88,7 +88,7 @@ class EnergyFilter:
             raise NotImplementedError(self.__err_msg)
 
         self._check_range(self.__id + ".HighTensionEnergyShift.EnergyShiftRange", value)
-        body = RequestBody(attr=self.__id + ".HighTensionEnergyShift.EnergyShift", value=value)
+        body = RequestBody(attr=self.__id + ".HighTensionEnergyShift.EnergyShift", value=float(value))
         self.__client.call(method="set", body=body)
 
     @property
@@ -106,5 +106,5 @@ class EnergyFilter:
             raise NotImplementedError(self.__err_msg)
 
         self._check_range(self.__id + ".ZeroLossPeakAdjustment.EnergyShiftRange", value)
-        body = RequestBody(attr=self.__id + ".ZeroLossPeakAdjustment.EnergyShift", value=value)
+        body = RequestBody(attr=self.__id + ".ZeroLossPeakAdjustment.EnergyShift", value=float(value))
         self.__client.call(method="set", body=body)

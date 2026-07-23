@@ -31,7 +31,7 @@ class Illumination:
         if not (0 < int(value) < 12):
             raise ValueError("%s is outside of range 1-11" % value)
 
-        body = RequestBody(attr=self.__id + ".SpotsizeIndex", value=value)
+        body = RequestBody(attr=self.__id + ".SpotsizeIndex", value=int(value))
         self.__client.call(method="set", body=body)
 
     @property
@@ -46,7 +46,7 @@ class Illumination:
         if not (0.0 <= value <= 1.0):
             raise ValueError("%s is outside of range 0.0-1.0" % value)
 
-        body = RequestBody(attr=self.__id + ".Intensity", value=value)
+        body = RequestBody(attr=self.__id + ".Intensity", value=float(value))
         self.__client.call(method="set", body=body)
 
     @property
@@ -148,7 +148,7 @@ class Illumination:
         if not self.__has_3cond:
             raise NotImplementedError("Illuminated area exists only on 3-condenser lens systems.")
         if self.condenser_mode == CondenserMode.PARALLEL.name:
-            body = RequestBody(attr=self.__id + ".IlluminatedArea", value=value*1e-6)
+            body = RequestBody(attr=self.__id + ".IlluminatedArea", value=float(value)*1e-6)
             self.__client.call(method="set", body=body)
         else:
             raise RuntimeError("Condenser is not in Parallel mode.")
@@ -201,7 +201,7 @@ class Illumination:
         if not self.__has_3cond:
             raise NotImplementedError("C3ImageDistanceParallelOffset exists only on 3-condenser lens systems.")
         if self.condenser_mode == CondenserMode.PARALLEL.name:
-            body = RequestBody(attr=self.__id + ".C3ImageDistanceParallelOffset", value=value)
+            body = RequestBody(attr=self.__id + ".C3ImageDistanceParallelOffset", value=float(value))
             self.__client.call(method="set", body=body)
         else:
             raise RuntimeError("Condenser is not in PARALLEL mode.")

@@ -33,7 +33,7 @@ class GunObj(SpecialObj):
     def set_hv_offset(self, value: float) -> None:
         if not self.is_available():
             raise NotImplementedError(ERR_MSG_GUN1)
-        self.gun1.HighVoltageOffset = value
+        self.gun1.HighVoltageOffset = float(value)
 
     def get_hv_offset_range(self) -> Tuple:
         if not self.is_available():

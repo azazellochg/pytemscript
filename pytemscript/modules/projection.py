@@ -62,7 +62,7 @@ class Projection:
         if not (-1.0 <= value <= 1.0):
             raise ValueError("%s is outside of range -1.0 to 1.0" % value)
 
-        body = RequestBody(attr=self.__id + ".Focus", value=value)
+        body = RequestBody(attr=self.__id + ".Focus", value=float(value))
         self.__client.call(method="set", body=body)
 
     def eucentric_focus(self) -> None:
@@ -102,7 +102,7 @@ class Projection:
 
     @magnification_index.setter
     def magnification_index(self, value: int) -> None:
-        body = RequestBody(attr=self.__id + ".MagnificationIndex", value=value)
+        body = RequestBody(attr=self.__id + ".MagnificationIndex", value=int(value))
         self.__client.call(method="set", body=body)
 
     @property
@@ -124,7 +124,7 @@ class Projection:
 
     @camera_length_index.setter
     def camera_length_index(self, value: int) -> None:
-        body = RequestBody(attr=self.__id + ".CameraLengthIndex", value=value)
+        body = RequestBody(attr=self.__id + ".CameraLengthIndex", value=int(value))
         self.__client.call(method="set", body=body)
 
     @property
