@@ -43,8 +43,8 @@ class Illumination:
 
     @intensity.setter
     def intensity(self, value: float) -> None:
-        if not (0.0 <= value <= 1.0):
-            raise ValueError("%s is outside of range 0.0-1.0" % value)
+        if not (-3.0 <= value <= 3.0):
+            raise ValueError("%s is outside of range +/- 3.0" % value)
 
         body = RequestBody(attr=self.__id + ".Intensity", value=float(value))
         self.__client.call(method="set", body=body)
