@@ -1,11 +1,20 @@
-/dist
-/build
+#### Eclipse and so on
+.project
+.cproject
+.pydevproject
+.classpath
+.idea
+
+#### Python
+build/
+dist/
 *.egg-info/
 *.egg
 *.py[cod]
-docs/_build
-.idea
 __pycache__/
-*.so
 *~
+.directory
+
+#### Other
+docs/_build
 pytemscript/clients/grpc_modules

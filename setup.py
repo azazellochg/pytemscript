@@ -68,7 +68,7 @@ else:
           long_description_content_type='text/x-rst',
           packages=find_packages(),
           platforms=['any'],
-          license="GNU General Public License v3 (GPLv3)",
+          license="GPL-3.0-or-later",
           python_requires='>=3.4',
           classifiers=[
               'Development Status :: 4 - Beta',
@@ -82,8 +82,7 @@ else:
               'Programming Language :: Python :: 3.11',
               'Programming Language :: Python :: 3.12',
               'Topic :: Scientific/Engineering',
-              'Topic :: Software Development :: Libraries',
-              'License :: OSI Approved :: GNU General Public License v3 (GPLv3)'
+              'Topic :: Software Development :: Libraries'
           ],
           keywords='TEM python',
           install_requires=[requirements],
