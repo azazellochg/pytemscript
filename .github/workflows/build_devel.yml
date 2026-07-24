@@ -30,7 +30,7 @@ jobs:
         activate-environment: test
         channels: conda-forge, defaults
         python-version: ${{ matrix.python-version }}
-        auto-activate-base: false
+        auto-activate: false
     - name: Test installation and building
       run: |
         export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
