@@ -83,7 +83,10 @@ class Microscope:
     def condenser_system(self) -> str:
         """ Returns the type of condenser lens system: two or three lenses (CondenserLensSystem enum). """
         body = RequestBody(attr="tem.Configuration.CondenserLensSystem", validator=int)
-        result = self.__client.call(method="get", body=body)
+        try:
+            result = self.__client.call(method="get", body=body)
+        except AttributeError:
+            result = 0
 
         return CondenserLensSystem(result).name
 

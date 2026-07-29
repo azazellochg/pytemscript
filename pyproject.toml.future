@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytemscript"
-version = "3.0"
+version = "3.0.1"
 authors = [
-{name = "Grigory Sharov", email = "gsharov@mrc-lmb.cam.ac.uk"},
+{name = "Grigory Sharov", email = "gsharov@mrclmb.ac.uk"},
 {name = "Tore Niermann", email = "tore.niermann@tu-berlin.de"}
 ]
 description = "TEM Scripting adapter for FEI/TFS microscopes"

@@ -17,15 +17,15 @@ sys.path.insert(0, os.path.abspath('..'))
 # -- Project information -----------------------------------------------------
 
 project = 'pytemscript'
-copyright = '2012-2021, Tore Niermann; 2022-2025, Grigory Sharov'
+copyright = '2012-2021, Tore Niermann; 2022-2026, Grigory Sharov'
 author = 'Tore Niermann, Grigory Sharov'
 
 # The full version, including alpha/beta/rc tags
-release = '3.0'
+release = '3.0.1'
 
 # -- General configuration ---------------------------------------------------
 # If your documentation needs a minimal Sphinx version, state it here.
-needs_sphinx = '7.0'
+needs_sphinx = '8.0'
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -55,4 +55,8 @@ pygments_style = 'sphinx'
 # a list of builtin themes.
 #
 html_theme = 'sphinx_rtd_theme'
-html_theme_options = {'sticky_navigation': False, 'collapse_navigation': False, 'navigation_depth': 2}
+html_theme_options = {
+    'sticky_navigation': False,
+    'collapse_navigation': False,
+    'navigation_depth': 2
+}

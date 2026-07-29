@@ -10,7 +10,7 @@ here = path.abspath(path.dirname(__file__))
 with open(path.join(here, "README.rst"), "r", encoding="utf-8") as fp:
     long_description = fp.read()
 
-__version__ = '3.0'
+__version__ = '3.0.1'
 
 # Python 3.4 doesn't support certain keywords in setup
 if sys.version_info < (3, 5):
@@ -18,7 +18,7 @@ if sys.version_info < (3, 5):
           version=__version__,
           description='TEM Scripting adapter for FEI/TFS microscopes',
           author='Tore Niermann, Grigory Sharov',
-          author_email='tore.niermann@tu-berlin.de, gsharov@mrc-lmb.cam.ac.uk',
+          author_email='tore.niermann@tu-berlin.de, gsharov@mrclmb.ac.uk',
           long_description=long_description,
           packages=find_packages(),
           platforms=['any'],
@@ -63,12 +63,12 @@ else:
           version=__version__,
           description='TEM Scripting adapter for FEI/TFS microscopes',
           author='Tore Niermann, Grigory Sharov',
-          author_email='tore.niermann@tu-berlin.de, gsharov@mrc-lmb.cam.ac.uk',
+          author_email='tore.niermann@tu-berlin.de, gsharov@mrclmb.ac.uk',
           long_description=long_description,
           long_description_content_type='text/x-rst',
           packages=find_packages(),
           platforms=['any'],
-          license="GNU General Public License v3 (GPLv3)",
+          license="GPL-3.0-or-later",
           python_requires='>=3.4',
           classifiers=[
               'Development Status :: 4 - Beta',
@@ -82,8 +82,7 @@ else:
               'Programming Language :: Python :: 3.11',
               'Programming Language :: Python :: 3.12',
               'Topic :: Scientific/Engineering',
-              'Topic :: Software Development :: Libraries',
-              'License :: OSI Approved :: GNU General Public License v3 (GPLv3)'
+              'Topic :: Software Development :: Libraries'
           ],
           keywords='TEM python',
           install_requires=[requirements],

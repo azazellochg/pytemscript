@@ -1,17 +1,13 @@
 # Workflow to build package for different python version
 name: build devel
-
-# Triggers the workflow on push to the devel branch
 on:
   push:
     branches: [ devel ]
-
-env:
-  FOLDER_WITH_VERSION: pytemscript
-
 jobs:
   build:
     runs-on: "ubuntu-latest"
+    permissions:
+      contents: read
     defaults:
       run:
         # Do not ignore bash profile files, required for conda activation
@@ -22,19 +18,19 @@ jobs:
       matrix:
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
         python-version: 3.12
     - name: Create a conda env called test with a specific python version
-      uses: conda-incubator/setup-miniconda@v3
+      uses: conda-incubator/setup-miniconda@v4
       with:
         miniconda-version: "latest"
         activate-environment: test
         channels: conda-forge, defaults
         python-version: ${{ matrix.python-version }}
-        auto-activate-base: false
+        auto-activate: false
     - name: Test installation and building
       run: |
         export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
