@@ -87,7 +87,7 @@ else:
           keywords='TEM python',
           install_requires=[requirements],
           extras_require={
-              "dev": ["matplotlib", "mypy"],
+              "dev": ["matplotlib", "mypy", "ruff"],
               "utapi": ["grpcio", "grpcio-tools", "protobuf"]
           },
           entry_points={'console_scripts': [

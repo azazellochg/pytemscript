@@ -6,5 +6,3 @@ include LICENSE_GPL
 include LICENSE_BSD
 include README.rst
 include requirements.txt
-
-global-exclude *~ *.py[cod] *.so
