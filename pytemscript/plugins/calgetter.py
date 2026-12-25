@@ -59,6 +59,9 @@ class CalGetterPlugin:
 
     def get_reference_camera(self) -> str:
         """ Returns the reference camera name."""
+        if not hasattr(self.cg_iface, "GetReferenceCameraName"):
+            raise NotImplementedError("GetReferenceCameraName is not "
+                                      "available in this CalGetter version")
         return self.cg_iface.GetReferenceCameraName()
 
     def get_camera_pixel_size(self, camera: str) -> float:
@@ -148,6 +151,5 @@ class CalGetterPlugin:
             input_matrix[1, 1],
             input_matrix[1, 2],
             x, y,
-            0, 0,
             x_ref, y_ref)
         return x_out, y_out

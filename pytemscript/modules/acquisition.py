@@ -32,12 +32,13 @@ class AcquisitionObj(SpecialObj):
                      exp_time: float) -> None:
         """ Expose a film. """
         film = self.com_object
-        film.PlateLabelDataType = PlateLabelDateFormat.DDMMYY
+        film.PlateLabelDateType = PlateLabelDateFormat.DDMMYY
         exp_num = film.ExposureNumber
         film.ExposureNumber = exp_num + 1
         film.MainScreen = ScreenPosition.UP
         film.ScreenDim = True
         film.FilmText = film_text.strip()[:96]
+        film.ManualExposure = True
         film.ManualExposureTime = exp_time
         film.TakeExposure()
 

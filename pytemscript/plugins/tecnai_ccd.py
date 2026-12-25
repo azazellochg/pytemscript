@@ -111,6 +111,6 @@ class TecnaiCCDPlugin:
 
         if exists:
             cmd = command % args
-            ret = self.ccd_plugin.ExecuteScriptFile(cmd)
+            ret = self.ccd_plugin.ExecuteScript(cmd)
             if ret:
                 raise Exception("Command %s failed" % cmd)
