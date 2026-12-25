@@ -133,18 +133,20 @@ def convert_image(obj,
     from pytemscript.modules import Image
 
     if use_asfile:
-        # Save into a temp file and read into numpy
-        try:
-            import imageio
-        except ImportError:
-            raise ImportError("imageio library not found, you cannot use "
-                              "use_asfile kwarg.")
-        fn = r"C:/temp.tif"
-        if os.path.exists(fn):
-            os.remove(fn)
-        obj.SaveToFile(fn) if advanced else obj.AsFile(fn, 0)
-        data = imageio.imread(fn).astype("uint16")
+        # Save into a temp tif file and read into numpy
+        import tempfile
+        from PIL import Image as PilImage
+        fd, fn = tempfile.mkstemp(suffix=".tif")
+        os.close(fd)
         os.remove(fn)
+        try:
+            # advanced SaveToFile writes tif only for a .tif name, raw otherwise
+            obj.SaveToFile(fn) if advanced else obj.AsFile(fn, 0)
+            with PilImage.open(fn) as pil_image:
+                data = np.array(pil_image).astype("uint16")
+        finally:
+            if os.path.exists(fn):
+                os.remove(fn)
 
     elif use_variant:
         # TecnaiCCD plugin: obj is a variant, convert to numpy

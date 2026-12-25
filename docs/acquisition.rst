@@ -86,7 +86,7 @@ Speed up the acquisition
 
 By default, ``pytemscript`` will use `AsSafeArray` method to convert the COM image object to a numpy array via standard or advanced scripting.
 Depending on the image size this method can be very slow (several seconds). There's a trick to save the image object to a temporary file
-(`AsFile` COM method) and then read it, which seems to work much faster (up to 3x). However, this requires an extra `imageio` dependency for reading the temporary file.
+(`AsFile` COM method) and then read it, which seems to work much faster (up to 3x).
 
 .. warning:: On some systems, saving to a file fails with a COM error due to incomplete implementation, so you will have to stick to the default `AsSafeArray` method.
 
