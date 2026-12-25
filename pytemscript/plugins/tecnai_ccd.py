@@ -66,6 +66,9 @@ class TecnaiCCDPlugin:
         self._img_params['bit_depth'] = self.ccd_plugin.PixelDepth(camera_index)
 
         self.ccd_plugin.CurrentCamera = camera_index
+        # unknown DM functions open a modal error in DM that hangs the plugin
+        if not all(self._function_exists(f) for f in ("CameraGetActiveCameraID", "CameraGetSize")):
+            raise RuntimeError("Digital Micrograph is too old: cannot get camera size")
         script = "number w, h; CameraGetSize(CameraGetActiveCameraID(), w, h); Exit(%s)"
         cam_width = int(self.ccd_plugin.ExecuteScript(script % "w"))
         cam_height = int(self.ccd_plugin.ExecuteScript(script % "h"))
@@ -107,6 +110,10 @@ class TecnaiCCDPlugin:
 
         self._img_params['width'] = self.ccd_plugin.CameraRight - self.ccd_plugin.CameraLeft
         self._img_params['height'] = self.ccd_plugin.CameraBottom - self.ccd_plugin.CameraTop
+
+    def _function_exists(self, name: str) -> bool:
+        """ ExecuteScript returns the value passed to Exit(). """
+        return self.ccd_plugin.ExecuteScript('Exit(DoesFunctionExist("%s"))' % name) == 1
 
     def _run_command(self, command: str, *args):
         exists = self.ccd_plugin.ExecuteScript('DoesFunctionExist("%s")' % command)

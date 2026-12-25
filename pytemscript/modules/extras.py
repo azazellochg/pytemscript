@@ -233,7 +233,7 @@ class Image:
                     height = max(round(height * 512 / width), 1)
                     thumbnail_size = (512, height)
 
-                pil_image.thumbnail(size=thumbnail_size, resample=PilImage.Resampling.LANCZOS)
+                pil_image.thumbnail(size=thumbnail_size, resample=PilImage.LANCZOS)
             else:
                 pil_image = PilImage.fromarray(data, mode='I;16')
 
