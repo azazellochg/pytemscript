@@ -21,7 +21,8 @@ class Autoloader:
         if not self.__client.has_advanced_iface:
             return False
         else:
-            body = RequestBody(attr=self.__id_adv, validator=bool)
+            # the object exists without the license, but its members fail
+            body = RequestBody(attr=self.__id_adv + ".NumberOfCassetteSlots", validator=bool)
             return self.__client.call(method="has", body=body)
 
     @property

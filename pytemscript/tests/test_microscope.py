@@ -365,7 +365,7 @@ def test_gun(microscope: Microscope,
             gun.is_flashing_advised(FegFlashingType.HIGH_T)
             gun.do_flashing(FegFlashingType.LOW_T)
             gun.do_flashing(FegFlashingType.HIGH_T)
-        except Warning:
+        except RuntimeError:  # flashing not advised
             pass
 
 

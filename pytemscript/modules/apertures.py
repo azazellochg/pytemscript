@@ -56,6 +56,8 @@ class AperturesObj(SpecialObj):
                     return
                 else:
                     raise RuntimeError("Could not select aperture %s=%d" % (name.name, size))
+        sizes = [int(a.Diameter) for a in ap.ApertureCollection]
+        raise ValueError("No %s aperture of size %d, available: %s" % (name.name, size, sizes))
 
 
 class Apertures:

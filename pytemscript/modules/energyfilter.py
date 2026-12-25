@@ -15,7 +15,8 @@ class EnergyFilter:
     @property
     @lru_cache(maxsize=1)
     def __has_ef(self) -> bool:
-        body = RequestBody(attr=self.__id, validator=bool)
+        # the object exists without the license, but its members fail
+        body = RequestBody(attr=self.__id + ".Slit", validator=bool)
 
         return self.__client.call(method="has", body=body)
 

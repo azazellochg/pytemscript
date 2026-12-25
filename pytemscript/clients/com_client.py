@@ -73,6 +73,8 @@ class COMBase:
 
     def _close(self):
         """ Release COM objects. """
+        if self.tem is None:  # already closed
+            return
         self.tem = None
         self.tem_adv = None
         self.tem_lowdose = None

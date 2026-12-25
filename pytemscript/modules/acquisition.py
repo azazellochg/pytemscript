@@ -545,22 +545,23 @@ class Acquisition:
                                **kwargs)
             prev_shutter_mode = self.__client.call(method="exec_special", body=body)
 
-            self.__check_prerequisites()
-            body = RequestBody(attr="tem.Acquisition",
-                               obj_cls=AcquisitionObj,
-                               obj_method="acquire",
-                               cameraName=cameraName,
-                               **kwargs)
-            image = self.__client.call(method="exec_special", body=body)
-            logging.info("TEM image acquired on %s", cameraName)
-
-            if prev_shutter_mode is not None:
-                body = RequestBody(attr="tem.Acquisition.Cameras",
+            try:
+                self.__check_prerequisites()
+                body = RequestBody(attr="tem.Acquisition",
                                    obj_cls=AcquisitionObj,
-                                   obj_method="restore_shutter",
+                                   obj_method="acquire",
                                    cameraName=cameraName,
-                                   prev_shutter_mode=prev_shutter_mode)
-                self.__client.call(method="exec_special", body=body)
+                                   **kwargs)
+                image = self.__client.call(method="exec_special", body=body)
+                logging.info("TEM image acquired on %s", cameraName)
+            finally:
+                if prev_shutter_mode is not None:
+                    body = RequestBody(attr="tem.Acquisition.Cameras",
+                                       obj_cls=AcquisitionObj,
+                                       obj_method="restore_shutter",
+                                       cameraName=cameraName,
+                                       prev_shutter_mode=prev_shutter_mode)
+                    self.__client.call(method="exec_special", body=body)
 
             return image
 
