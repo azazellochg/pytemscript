@@ -630,8 +630,10 @@ class Acquisition:
         if not self.__has_csa:
             raise NotImplementedError("Advanced scripting acquisition is not available")
 
-        body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.Wait()")
-        self.__client.call(method="exec", body=body)
+        # Wait() raises until a camera has been assigned
+        if self.__is_active("CameraSingleAcquisition"):
+            body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.Wait()")
+            self.__client.call(method="exec", body=body)
 
         # CCA Wait() throws if no RecordingDuration was set, so only call it when active
         if self.__cca_is_active():

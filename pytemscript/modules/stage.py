@@ -54,6 +54,8 @@ class Stage:
         if relative:
             current_pos = self.position
             for axis in kwargs:
+                if axis == 'b' and current_pos.get('b') is None:
+                    raise KeyError("B-axis is not available")
                 kwargs[axis] += current_pos[axis]
 
         # convert units to meters and radians

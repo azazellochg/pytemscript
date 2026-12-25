@@ -1,5 +1,3 @@
-from functools import lru_cache
-import logging
 from typing import Union
 
 from ..utils.misc import RequestBody
@@ -16,25 +14,6 @@ class Optics:
         self.__client = client
         self.illumination = Illumination(client, condenser_type)
         self.projection = Projection(client)
-
-    @property
-    @lru_cache(maxsize=1)
-    def __has_falcon(self) -> bool:
-        from .acquisition import AcquisitionObj
-        body = RequestBody(attr="tem.Acquisition.Cameras",
-                           validator=dict,
-                           obj_cls=AcquisitionObj,
-                           obj_method="show_cameras")
-        cameras = list(self.__client.call(method="exec_special", body=body))
-
-        if self.__client.has_advanced_iface:
-            body = RequestBody(attr="tem_adv.Acquisitions.CameraSingleAcquisition",
-                               validator=dict,
-                               obj_cls=AcquisitionObj,
-                               obj_method="show_cameras_csa")
-            cameras += list(self.__client.call(method="exec_special", body=body))
-
-        return any("Falcon" in name for name in cameras)
 
     @property
     def instrument_mode(self) -> str:
@@ -85,16 +64,10 @@ class Optics:
         body = RequestBody(attr="tem.Illumination.BeamBlanked", value=True)
         self.__client.call(method="set", body=body)
 
-        if self.__has_falcon:
-            logging.warning("Falcon protector might delay blanker response")
-
     def beam_unblank(self) -> None:
         """ Deactivates the beam blanker. """
         body = RequestBody(attr="tem.Illumination.BeamBlanked", value=False)
         self.__client.call(method="set", body=body)
-
-        if self.__has_falcon:
-            logging.warning("Falcon protector might delay blanker response")
 
     def normalize_all(self) -> None:
         """ Normalize all lenses. """

@@ -104,7 +104,9 @@ class Temperature:
                 body = RequestBody(attr=self.__adv_dewar(dewar) + ".DewarRemainingTime",
                                    validator=float)
                 times.append(self.__client.call(method="get", body=body))
-            return int(min(times))
+            # <= 0 means no refill scheduled for that dewar
+            scheduled = [t for t in times if t > 0]
+            return int(min(scheduled)) if scheduled else -1
         else:
             raise NotImplementedError(self.__err_msg)
 

@@ -114,12 +114,3 @@ class TecnaiCCDPlugin:
     def _function_exists(self, name: str) -> bool:
         """ ExecuteScript returns the value passed to Exit(). """
         return self.ccd_plugin.ExecuteScript('Exit(DoesFunctionExist("%s"))' % name) == 1
-
-    def _run_command(self, command: str, *args):
-        exists = self.ccd_plugin.ExecuteScript('DoesFunctionExist("%s")' % command)
-
-        if exists:
-            cmd = command % args
-            ret = self.ccd_plugin.ExecuteScript(cmd)
-            if ret:
-                raise Exception("Command %s failed" % cmd)
