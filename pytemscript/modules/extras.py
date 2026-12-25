@@ -285,9 +285,6 @@ class StageObj(SpecialObj):
         """ The current position of the stage/piezo stage (x,y,z in um).
         Set a and b to True if you want to retrieve them as well.
         x,y,z are in um and a,b in deg
-
-        If retrieving velocity, return the speed of the piezo stage instead.
-        x,y,z are in um/s and a,b in deg/s
         """
         pos = OrderedDict((key, getattr(self.com_object, key.upper()) * 1e6) for key in 'xyz')
         if a:
@@ -297,6 +294,12 @@ class StageObj(SpecialObj):
             pos['b'] = math.degrees(self.com_object.B)
 
         return pos
+
+    def get_piezo_range(self) -> Tuple[Dict, Dict]:
+        """ Returns min and max piezo stage positions (x,y,z in um). """
+        pos_min, pos_max = self.com_object.GetPositionRange()
+        return tuple(OrderedDict((key, getattr(p, key.upper()) * 1e6) for key in 'xyz')
+                     for p in (pos_min, pos_max))
 
     def limits(self) -> Dict:
         """ Returns a dict with stage move limits. """

@@ -23,32 +23,33 @@ class PiezoStage:
 
     @property
     def position(self) -> Dict:
-        """ The current position of the piezo stage (x,y,z in um and a,b in degrees). """
+        """ The current position of the piezo stage (x,y,z in um). """
         if not self.__has_pstage:
             raise NotImplementedError(self.__err_msg)
         else:
             body = RequestBody(attr=self.__id + ".CurrentPosition",
                                validator=dict,
-                               obj_cls=StageObj, obj_method="get", a=True)
+                               obj_cls=StageObj, obj_method="get")
             return self.__client.call(method="exec_special", body=body)
 
     @property
-    def position_range(self) -> Tuple[float, float]:
-        """ Return min and max positions. """
+    def position_range(self) -> Tuple[Dict, Dict]:
+        """ Return min and max positions (x,y,z in um). """
         if not self.__has_pstage:
             raise NotImplementedError(self.__err_msg)
         else:
-            body = RequestBody(attr=self.__id + ".GetPositionRange()")
-            return self.__client.call(method="exec", body=body)
+            body = RequestBody(attr=self.__id,
+                               validator=tuple,
+                               obj_cls=StageObj, obj_method="get_piezo_range")
+            return self.__client.call(method="exec_special", body=body)
 
     @property
     def velocity(self) -> Dict:
-        """ Returns a dict with stage velocities (x,y,z are in um/s and a,b in deg/s). """
+        """ Returns a dict with stage velocities (x,y,z in um/s). """
         if not self.__has_pstage:
             raise NotImplementedError(self.__err_msg)
         else:
             body = RequestBody(attr=self.__id + ".CurrentJogVelocity",
                                validator=dict,
-                               obj_cls=StageObj, obj_method="get",
-                               get_speed=True)
+                               obj_cls=StageObj, obj_method="get")
             return self.__client.call(method="exec_special", body=body)
