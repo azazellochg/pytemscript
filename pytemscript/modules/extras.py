@@ -223,8 +223,11 @@ class Image:
             data = self.data.copy()
 
             if thumbnail:
-                # create an 8-bit thumbnail
-                pil_image = PilImage.fromarray(data, mode='L')
+                # create an 8-bit thumbnail, contrast from 1-99 percentiles
+                low, high = np.percentile(data, (1, 99))
+                data = np.clip((data.astype(np.float32) - low) * 255.0 / max(high - low, 1),
+                               0, 255).astype(np.uint8)
+                pil_image = PilImage.fromarray(data)
                 height, width = data.shape
                 if width < height:
                     width = max(round(width * 512 / height), 1)
@@ -235,7 +238,9 @@ class Image:
 
                 pil_image.thumbnail(size=thumbnail_size, resample=PilImage.LANCZOS)
             else:
-                pil_image = PilImage.fromarray(data, mode='I;16')
+                # fromarray maps uint16 to I;16 in new Pillow but to 32-bit I in old
+                pil_image = PilImage.frombytes("I;16", (data.shape[1], data.shape[0]),
+                                               data.astype("<u2").tobytes())
 
             # create tiff tags
             if ext in [".tif", ".tiff"] and not thumbnail:
