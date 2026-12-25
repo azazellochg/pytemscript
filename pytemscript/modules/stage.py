@@ -29,7 +29,7 @@ class Stage:
             body = RequestBody(attr=self.__id + ".Status", validator=int)
             if self.__client.call(method="get", body=body) != StageStatus.READY:
                 logging.info("Stage is not ready, waiting..")
-                tries += 1
+                attempt += 1
                 time.sleep(1)
             else:
                 break

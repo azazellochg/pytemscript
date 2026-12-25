@@ -198,11 +198,15 @@ class Gun:
         body = RequestBody(attr=self.__id + ".HTValue", value=float(value) * 1000)
         self.__client.call(method="set", body=body)
 
+        timeout = 300
+        t0 = time.time()
         while True:
             body = RequestBody(attr=self.__id + ".HTValue", validator=float)
-            if self.__client.call(method="get", body=body) == float(value) * 1000:
+            if abs(self.__client.call(method="get", body=body) - float(value) * 1000) < 1.0:
                 logging.info("Changing HT voltage complete.")
                 break
+            elif time.time() - t0 > timeout:
+                raise RuntimeError("Timeout: HT did not reach %s kV within %d s" % (value, timeout))
             else:
                 time.sleep(10)
 

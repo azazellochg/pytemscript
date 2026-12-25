@@ -65,4 +65,4 @@ class UserButtons:
         if name in self.valid_buttons:
             return self._btn_cache[name]
         else:
-            super().__getattribute__(name)
+            return super().__getattribute__(name)

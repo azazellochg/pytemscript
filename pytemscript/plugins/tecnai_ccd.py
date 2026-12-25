@@ -18,6 +18,7 @@ class TecnaiCCDPlugin:
     def _find_camera(self, name: str):
         """Find camera index by name. """
         for i in range(self.ccd_plugin.NumberOfCameras):
+            self.ccd_plugin.CurrentCamera = i
             if self.ccd_plugin.CameraName == name:
                 return i
         raise KeyError("No camera with name %s" % name)

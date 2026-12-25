@@ -1,3 +1,4 @@
+import ctypes
 import threading
 import logging
 import platform
@@ -138,14 +139,20 @@ class COMClient(BasicClient):
         Behavior:
         - If the attribute's value is `True`, cache `True`.
         - If the attribute's value is `False`, cache `False`.
-        - If the attribute's value is an object (not convertible to `bool`), cache `True`.
+        - If the attribute's value is None or a NULL COM pointer, cache `False`.
+          Advanced scripting returns a non-initialized object for unsupported subsystems.
+        - If the attribute's value is any other object, cache `True`.
         - If the attribute does not exist, cache `False`.
         """
         if attrname not in self.cache:
             try:
                 output = self._get(attrname)
-                if isinstance(output, bool):
+                if output is None:
+                    self.cache[attrname] = False
+                elif isinstance(output, bool):
                     self.cache[attrname] = output
+                elif isinstance(output, ctypes._Pointer):
+                    self.cache[attrname] = bool(output)
                 else:
                     self.cache[attrname] = True
             except AttributeError:

@@ -310,14 +310,15 @@ class AcquisitionObj(SpecialObj):
                     raise ValueError("Frame group size cannot exceed maximum possible "
                                      "number of frames: %d. Change exposure time." % total)
 
-                frame_ranges = [(i, min(i + group, total)) for i in range(0, total-1, group)]
-                logging.debug("Using frame ranges: %s", frame_ranges[:-1])
-                for i in frame_ranges[:-1]:
-                    dfd.AddRange(i[0], i[1])
+                # End is exclusive (last frame + 1)
+                frame_ranges = [(i, min(i + group, total)) for i in range(0, total, group)]
+                logging.debug("Using frame ranges: %s", frame_ranges)
+                for begin, end in frame_ranges:
+                    dfd.AddRange(begin, end)
 
                 logging.info("Movie of %d fractions (%d frames, group=%d) "
                              "will be saved to: %s.mrc",
-                             len(frame_ranges)-1, total, group, output)
+                             len(frame_ranges), total, group, output)
                 logging.info("MRC format can only contain images of up to "
                              "16-bits per pixel, to get true CameraCounts "
                              "multiply pixels by PixelToValueCameraCounts "
@@ -552,7 +553,6 @@ class Acquisition:
                                    obj_cls=AcquisitionObj,
                                    obj_method="acquire_advanced",
                                    cameraName=cameraName,
-                                   recording=kwargs["recording"],
                                    **kwargs)
                 self.__client.call(method="exec_special", body=body)
                 logging.info("TEM image acquired on %s", cameraName)
