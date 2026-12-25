@@ -430,7 +430,6 @@ class Acquisition:
                                  size: AcqImageSize,
                                  exp_time: float,
                                  binning: int,
-                                 camerasize: int,
                                  **kwargs) -> Image:
         if not self.__client.has_ccd_iface:
             raise RuntimeError("Tecnai CCD plugin not found, did you "
@@ -446,7 +445,6 @@ class Acquisition:
                                size=size,
                                exp_time=exp_time,
                                binning=binning,
-                               camerasize=camerasize,
                                **kwargs)
             image = self.__client.call(method="exec_special", body=body)
             logging.info("TEM image acquired on %s", cameraName)
@@ -496,12 +494,11 @@ class Acquisition:
             >>> print(img.width)
             4096
         """
-        camera_dict = self.__find_camera(cameraName, self.cameras, binning)
-
         if kwargs.get("use_tecnaiccd", False):
             return self.__acquire_with_tecnaiccd(cameraName, size, exp_time,
-                                                 binning, camera_dict["width"],
-                                                 **kwargs)
+                                                 binning, **kwargs)
+
+        camera_dict = self.__find_camera(cameraName, self.cameras, binning)
 
         if kwargs.get("recording", False) and not camera_dict.get("supports_recording", False):
             raise NotImplementedError("Recording / continuous acquisition is not available")

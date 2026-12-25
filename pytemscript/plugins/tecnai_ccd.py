@@ -27,9 +27,8 @@ class TecnaiCCDPlugin:
                       size: AcqImageSize = AcqImageSize.FULL,
                       exp_time: float = 1,
                       binning: int = 1,
-                      camerasize: int = 1024,
                       **kwargs) -> Image:
-        self._set_camera_param(cameraName, size, exp_time, binning, camerasize, **kwargs)
+        self._set_camera_param(cameraName, size, exp_time, binning, **kwargs)
         if not self.ccd_plugin.IsAcquiring:
             #img = self.ccd_plugin.AcquireImageNotShown(id=1)
             #self.ccd_plugin.AcquireAndShowImage(mode)
@@ -60,13 +59,15 @@ class TecnaiCCDPlugin:
                           size: AcqImageSize,
                           exp_time: float,
                           binning: int,
-                          camerasize: int,
                           **kwargs):
         """ Find the TEM camera and set its params. """
         camera_index = self._find_camera(name)
         self._img_params['bit_depth'] = self.ccd_plugin.PixelDepth(camera_index)
 
         self.ccd_plugin.CurrentCamera = camera_index
+        script = "number w, h; CameraGetSize(CameraGetActiveCameraID(), w, h); Exit(%s)"
+        cam_width = int(self.ccd_plugin.ExecuteScript(script % "w"))
+        cam_height = int(self.ccd_plugin.ExecuteScript(script % "h"))
 
         if self.ccd_plugin.IsRetractable:
             if not self.ccd_plugin.IsInserted:
@@ -84,8 +85,8 @@ class TecnaiCCDPlugin:
         speed = kwargs.get("speed", AcqSpeed.SINGLEFRAME)
         self.ccd_plugin.Speed = speed
 
-        max_width = camerasize // binning
-        max_height = camerasize // binning
+        max_width = cam_width // binning
+        max_height = cam_height // binning
 
         if size == AcqImageSize.FULL:
             self.ccd_plugin.CameraLeft = 0
