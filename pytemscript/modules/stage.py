@@ -158,9 +158,13 @@ class Stage:
         self.go_to(x=0, y=0, z=0, a=0)
 
     @property
-    @lru_cache(maxsize=1)
     def limits(self) -> Dict:
-        """ Returns a dict with stage move limits. """
+        """ Returns a dict with stage move limits for the current holder. """
+        return self.__limits(self.holder)
+
+    @lru_cache(maxsize=1)
+    def __limits(self, holder: str) -> Dict:
+        # limits depend on the holder, so cache per holder type
         body = RequestBody(attr=self.__id, validator=dict,
                            obj_cls=StageObj, obj_method="limits")
         return self.__client.call(method="exec_special", body=body)
