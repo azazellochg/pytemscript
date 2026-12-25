@@ -19,7 +19,8 @@ class SocketClient(BasicClient):
     def __init__(self,
                  host: str = "127.0.0.1",
                  port: int = 39000,
-                 debug: bool = False):
+                 debug: bool = False,
+                 **kwargs):
         self.host = host
         self.port = port
         self.sock = None
