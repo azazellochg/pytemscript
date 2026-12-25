@@ -44,13 +44,15 @@ class GunObj(SpecialObj):
 
 class Gun:
     """ Gun functions. """
-    __slots__ = ("__client", "__id", "__id_adv", "__err_msg_gun1", "__err_msg_cfeg")
+    __slots__ = ("__client", "__id", "__id_adv", "__err_msg_gun1",
+                 "__err_msg_source", "__err_msg_cfeg")
 
     def __init__(self, client):
         self.__client = client
         self.__id = "tem.Gun"
         self.__id_adv = "tem_adv.Source"
-        self.__err_msg_cfeg = "Source/C-FEG interface is not available"
+        self.__err_msg_source = "Source interface is not available"
+        self.__err_msg_cfeg = "Cold FEG interface is not available"
 
     @property
     @lru_cache(maxsize=1)
@@ -67,6 +69,19 @@ class Gun:
         body = RequestBody(attr=self.__id_adv + ".State", validator=bool)
 
         return self.__client.call(method="has", body=body)
+
+    @property
+    @lru_cache(maxsize=1)
+    def __has_cfeg(self) -> bool:
+        """ Source.Flashing is a null object unless the emitter is a cold FEG. """
+        body = RequestBody(attr=self.__id_adv + ".Flashing", validator=bool)
+
+        return self.__has_source and self.__client.call(method="has", body=body)
+
+    @property
+    def is_cold_feg(self) -> bool:
+        """ Returns True if the electron source is a cold FEG. """
+        return self.__has_cfeg
 
     @property
     def shift(self) -> Vector:
@@ -154,7 +169,7 @@ class Gun:
             result = self.__client.call(method="get", body=body)
             return FegState(result).name
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     @property
     def ht_state(self) -> str:
@@ -219,7 +234,7 @@ class Gun:
     @property
     def beam_current(self) -> float:
         """ Returns the C-FEG beam current in nanoAmperes. """
-        if self.__has_source:
+        if self.__has_cfeg:
             body = RequestBody(attr=self.__id_adv + ".BeamCurrent", validator=float)
             return self.__client.call(method="get", body=body) * 1e9
         else:
@@ -232,7 +247,7 @@ class Gun:
             body = RequestBody(attr=self.__id_adv + ".ExtractorVoltage", validator=float)
             return self.__client.call(method="get", body=body)
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     @property
     def gun_lens(self) -> Tuple[int, int]:
@@ -243,14 +258,14 @@ class Gun:
             return (self.__client.call(method="get", body=coarse),
                     self.__client.call(method="get", body=fine))
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     def do_flashing(self, flash_type: FegFlashingType) -> None:
         """ Perform cold FEG flashing.
 
         :param FegFlashingType flash_type:
         """
-        if not self.__has_source:
+        if not self.__has_cfeg:
             raise NotImplementedError(self.__err_msg_cfeg)
 
         if self.is_flashing_advised(flash_type):
@@ -266,7 +281,7 @@ class Gun:
 
         :param FegFlashingType flash_type:
         """
-        if not self.__has_source:
+        if not self.__has_cfeg:
             raise NotImplementedError(self.__err_msg_cfeg)
 
         body = RequestBody(attr=self.__id_adv + ".Flashing.IsFlashingAdvised()",
