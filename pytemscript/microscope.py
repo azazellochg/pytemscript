@@ -1,4 +1,5 @@
 from functools import lru_cache
+import logging
 
 from .modules import *
 from .utils.misc import RequestBody
@@ -59,7 +60,11 @@ class Microscope:
         self.temperature = Temperature(client)
 
         if connection == "direct":
-            self.user_buttons = UserButtons(client)
+            from comtypes import COMError
+            try:
+                self.user_buttons = UserButtons(client)
+            except COMError as e:
+                logging.warning("UserButtons are not available: %s", e)
 
         if client.has_advanced_iface:
             self.piezo_stage = PiezoStage(client)
