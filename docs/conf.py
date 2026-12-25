@@ -21,7 +21,8 @@ copyright = '2012-2021, Tore Niermann; 2022-2026, Grigory Sharov'
 author = 'Tore Niermann, Grigory Sharov'
 
 # The full version, including alpha/beta/rc tags
-release = '3.0.1'
+from pytemscript import __version__
+release = __version__
 version = release
 
 # -- General configuration ---------------------------------------------------

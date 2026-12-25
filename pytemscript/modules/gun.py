@@ -274,7 +274,7 @@ class Gun:
                                   arg=flash_type)
             self.__client.call(method="exec", body=doflash)
         else:
-            raise Warning("Flashing type %s is not advised" % flash_type)
+            raise RuntimeError("Flashing type %s is not advised" % flash_type)
 
     def is_flashing_advised(self, flash_type: FegFlashingType) -> bool:
         """ Check if cold FEG flashing is advised.

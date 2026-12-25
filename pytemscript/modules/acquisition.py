@@ -215,12 +215,12 @@ class AcquisitionObj(SpecialObj):
             prev_shutter_mode = info.ShutterMode
             info.ShutterMode = kwargs['shutter_mode']
         if 'pre_exp_time' in kwargs:
-            if kwargs['shutter_mode'] != AcqShutterMode.BOTH:
+            if info.ShutterMode != AcqShutterMode.BOTH:
                 raise RuntimeError("Pre-exposures can only be be done "
                                    "when the shutter mode is set to BOTH")
             settings.PreExposureTime = kwargs['pre_exp_time']
         if 'pre_exp_pause_time' in kwargs:
-            if kwargs['shutter_mode'] != AcqShutterMode.BOTH:
+            if info.ShutterMode != AcqShutterMode.BOTH:
                 raise RuntimeError("Pre-exposures can only be be done when "
                                    "the shutter mode is set to BOTH")
             settings.PreExposurePauseTime = kwargs['pre_exp_pause_time']
@@ -347,7 +347,7 @@ class AcquisitionObj(SpecialObj):
                              len(frame_ranges), total, group, output)
                 logging.info("MRC format can only contain images of up to "
                              "16-bits per pixel, to get true CameraCounts "
-                             "multiply pixels by PixelToValueCameraCounts "
+                             "multiply pixels by PixelValueToCameraCounts "
                              "factor found in the metadata")
             else:
                 logging.info("Movie of %d frames will be saved to: %s.eer",

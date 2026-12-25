@@ -3,6 +3,7 @@ from setuptools import setup, find_packages
 # To use a consistent encoding
 from codecs import open
 from os import path
+import re
 import sys
 
 here = path.abspath(path.dirname(__file__))
@@ -10,7 +11,9 @@ here = path.abspath(path.dirname(__file__))
 with open(path.join(here, "README.rst"), "r", encoding="utf-8") as fp:
     long_description = fp.read()
 
-__version__ = '3.0.1'
+# read the version without importing the package
+with open(path.join(here, "pytemscript", "__init__.py"), encoding="utf-8") as fp:
+    __version__ = re.search(r"__version__ = '([^']+)'", fp.read()).group(1)
 
 # Python 3.4 doesn't support certain keywords in setup
 if sys.version_info < (3, 5):
@@ -85,7 +88,7 @@ else:
               'Topic :: Software Development :: Libraries'
           ],
           keywords='TEM python',
-          install_requires=[requirements],
+          install_requires=requirements,
           extras_require={
               "dev": ["matplotlib", "mypy", "ruff"],
               "utapi": ["grpcio", "grpcio-tools", "protobuf"]

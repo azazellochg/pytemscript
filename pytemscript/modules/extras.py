@@ -68,7 +68,7 @@ class Vector:
         """Validate that the vector's values are within the set limits."""
         if self.has_limits:
             if any(v < self.__min or v > self.__max for v in self.get()):
-                msg = "One or more values (%s) are outside of range (%f, %f)" % (self.get(), self.x, self.y)
+                msg = "One or more values (%s) are outside of range (%f, %f)" % (self.get(), self.__min, self.__max)
                 logging.error(msg)
                 raise ValueError(msg)
 
@@ -202,7 +202,7 @@ class Image:
 
         :param fn: Filepath
         :type fn: Path or str
-        :param bool thumbnail: Create a 512px-wide 8-bit thumbnail, height is adjusted to keep the aspect ratio. Only for non-MRC formats
+        :param bool thumbnail: Create a 512px-wide 8-bit thumbnail, height is adjusted to keep the aspect ratio. Only for non-MRC formats, required for jpg
         :param bool overwrite: Overwrite existing file
         """
         fn = os.path.abspath(fn)
@@ -216,6 +216,8 @@ class Image:
                 mrc.set_data(self.data)
 
         elif ext in [".tiff", ".tif", ".png", ".jpg"]:
+            if ext == ".jpg" and not thumbnail:
+                raise ValueError("JPEG cannot store 16-bit images, use thumbnail=True")
             if os.path.exists(fn) and not overwrite:
                 raise FileExistsError("File %s already exists, use overwrite flag" % fn)
 

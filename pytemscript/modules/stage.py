@@ -78,7 +78,7 @@ class Stage:
             if key not in 'xyzab':
                 raise ValueError("Unexpected axis: %s" % key)
             if value < limits[key]['min'] or value > limits[key]['max']:
-                raise ValueError('Stage position %s=%s is out of range' % (value, key))
+                raise ValueError('Stage position %s=%s is out of range' % (key, value))
             axes |= getattr(StageAxes, key.upper())
 
         # X and Y - 1000 to + 1000(micrometers)

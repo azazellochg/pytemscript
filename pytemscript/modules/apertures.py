@@ -85,7 +85,7 @@ class Apertures:
         try:
             body = RequestBody(attr=self.__id_adv + ".GetCurrentPresetPosition", validator=int)
             return self.__client.call(method="get", body=body) + 1
-        except:
+        except Exception:
             raise RuntimeError(self.__err_msg_vpp)
 
     def vpp_next_position(self) -> None:
@@ -95,7 +95,7 @@ class Apertures:
         try:
             body = RequestBody(attr=self.__id_adv + ".SelectNextPresetPosition()")
             self.__client.call(method="exec", body=body)
-        except:
+        except Exception:
             raise RuntimeError(self.__err_msg_vpp)
 
     def enable(self, aperture: MechanismId) -> None:

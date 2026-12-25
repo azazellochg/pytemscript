@@ -16,7 +16,7 @@ class CalGetterPlugin:
             try:
                 if self.cg_iface.IsConnected:
                     return True
-            except:
+            except Exception:
                 pass
 
             time.sleep(1)
