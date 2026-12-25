@@ -11,9 +11,13 @@ class GaugesObj(SpecialObj):
 
     def show(self) -> Dict:
         """ Returns a dict with vacuum gauges information. """
+        from comtypes import COMError
         gauges = OrderedDict()
         for g in self.com_object:
-            g.Read()
+            try:
+                g.Read()
+            except COMError:
+                pass  # e.g. INVALID gauges refuse Read(), keep the last values
             if g.Status == GaugeStatus.UNDEFINED:
                 # set manually if undefined, otherwise fails
                 pressure_level = GaugePressureLevel.UNDEFINED.name
