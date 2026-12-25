@@ -1,6 +1,5 @@
 from functools import lru_cache
 import logging
-import time
 from typing import Tuple, Union, List
 
 from ..utils.misc import RequestBody
@@ -118,6 +117,10 @@ class Gun:
         value = Vector.convert_to(vector)
         value.set_limits(-1.0, 1.0)
 
+        blanked = RequestBody(attr="tem.Illumination.BeamBlanked", validator=bool)
+        if self.__client.call(method="get", body=blanked):
+            raise RuntimeError("Gun tilt cannot be changed while the beam is blanked")
+
         body = RequestBody(attr=self.__id + ".Tilt", value=value)
         self.__client.call(method="set", body=body)
 
@@ -187,13 +190,18 @@ class Gun:
 
     @ht_state.setter
     def ht_state(self, value: HighTensionState) -> None:
+        if value == HighTensionState.DISABLED:
+            raise ValueError("HT can only be disabled with the button on the on/off panel")
         body = RequestBody(attr=self.__id + ".HTState", value=value)
         self.__client.call(method="set", body=body)
 
     @property
     def voltage(self) -> float:
         """ The value of the HT setting as displayed in the TEM user
-        interface. Units: kVolts. (read/write)
+        interface. Units: kVolts. Returns 0.0 if HT is not on. (read/write)
+
+        Setting requires HT to be enabled and returns once the command is
+        delivered, ramping to the new value may take considerable time.
         """
         body = RequestBody(attr=self.__id + ".HTState", validator=int)
         state = self.__client.call(method="get", body=body)
@@ -206,24 +214,19 @@ class Gun:
 
     @voltage.setter
     def voltage(self, value: float) -> None:
+        state = RequestBody(attr=self.__id + ".HTState", validator=int)
+        if self.__client.call(method="get", body=state) == HighTensionState.DISABLED:
+            raise RuntimeError("HT is disabled, enable it with the button on the on/off panel")
+
         voltage_max = self.voltage_max
         if not (0.0 <= float(value) <= voltage_max):
             raise ValueError("%s is outside of range 0.0-%s" % (value, voltage_max))
 
         body = RequestBody(attr=self.__id + ".HTValue", value=float(value) * 1000)
         self.__client.call(method="set", body=body)
-
-        timeout = 300
-        t0 = time.time()
-        while True:
-            body = RequestBody(attr=self.__id + ".HTValue", validator=float)
-            if abs(self.__client.call(method="get", body=body) - float(value) * 1000) < 1.0:
-                logging.info("Changing HT voltage complete.")
-                break
-            elif time.time() - t0 > timeout:
-                raise RuntimeError("Timeout: HT did not reach %s kV within %d s" % (value, timeout))
-            else:
-                time.sleep(10)
+        # HTValue is the setting, the actual HT cannot be read back via scripting
+        logging.warning("HT set to %s kV, ramping to the new value may take "
+                        "considerable time", value)
 
     @property
     def voltage_max(self) -> float:

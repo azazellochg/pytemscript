@@ -68,8 +68,8 @@ class Stage:
             if kwargs.get(axis) is not None:
                 new_coords.update({axis: math.radians(kwargs[axis])})
 
-        if speed is not None and not (0.0 <= speed <= 1.0):
-            raise ValueError("Speed must be within 0.0-1.0 range")
+        if speed is not None and not (0.0 < speed <= 1.0):
+            raise ValueError("Speed must be > 0.0 and <= 1.0")
 
         if 'b' in new_coords and not self._beta_available:
             raise KeyError("B-axis is not available")

@@ -1,11 +1,13 @@
 from typing import Optional, Dict
+import math
 import time
 import logging
 from datetime import datetime
 from functools import lru_cache
 
 from ..utils.misc import RequestBody, convert_image
-from ..utils.enums import AcqImageSize, AcqShutterMode, PlateLabelDateFormat, ScreenPosition
+from ..utils.enums import (AcqImageSize, AcqShutterMode, AcqExposureMode,
+                           PlateLabelDateFormat, ScreenPosition)
 from .extras import Image, SpecialObj
 
 
@@ -214,31 +216,50 @@ class AcquisitionObj(SpecialObj):
             # Save previous global shutter mode
             prev_shutter_mode = info.ShutterMode
             info.ShutterMode = kwargs['shutter_mode']
-        if 'pre_exp_time' in kwargs:
-            if info.ShutterMode != AcqShutterMode.BOTH:
-                raise RuntimeError("Pre-exposures can only be be done "
-                                   "when the shutter mode is set to BOTH")
-            settings.PreExposureTime = kwargs['pre_exp_time']
-        if 'pre_exp_pause_time' in kwargs:
-            if info.ShutterMode != AcqShutterMode.BOTH:
-                raise RuntimeError("Pre-exposures can only be be done when "
-                                   "the shutter mode is set to BOTH")
-            settings.PreExposurePauseTime = kwargs['pre_exp_pause_time']
+        if 'pre_exp_time' in kwargs or 'pre_exp_pause_time' in kwargs:
+            self.__set_pre_exposure(info, settings, **kwargs)
 
         # Set exposure after binning, since it adjusted automatically when binning is set
         settings.ExposureTime = exp_time
 
         return prev_shutter_mode
 
+    @staticmethod
+    def __set_pre_exposure(info, settings, **kwargs) -> None:
+        """ Pre-exposure times only take effect in a pre-exposure ExposureMode. """
+        if info.ShutterMode != AcqShutterMode.BOTH:
+            raise RuntimeError("Pre-exposures can only be done "
+                               "when the shutter mode is set to BOTH")
+        if 'pre_exp_time' not in kwargs:
+            raise ValueError("pre_exp_pause_time requires pre_exp_time")
+
+        use_pause = 'pre_exp_pause_time' in kwargs
+        mode = AcqExposureMode.PRE_EXPOSURE_PAUSE if use_pause else AcqExposureMode.PRE_EXPOSURE
+        if 'exposure_mode' in kwargs and kwargs['exposure_mode'] != mode:
+            raise ValueError("exposure_mode must be %s when using %s" % (
+                mode.name, "pre_exp_pause_time" if use_pause else "pre_exp_time"))
+
+        limits = [("pre_exp_time", "PreExposureTime",
+                   settings.MinPreExposureTime, settings.MaxPreExposureTime)]
+        if use_pause:
+            limits.append(("pre_exp_pause_time", "PreExposurePauseTime",
+                           settings.MinPreExposurePauseTime, settings.MaxPreExposurePauseTime))
+        for kw, attr, vmin, vmax in limits:
+            if not (vmin <= kwargs[kw] <= vmax):
+                raise ValueError("%s=%s is outside of range %s-%s s" % (kw, kwargs[kw], vmin, vmax))
+
+        settings.ExposureMode = mode
+        for kw, attr, _, _ in limits:
+            setattr(settings, attr, float(kwargs[kw]))
+
     def set_tem_presets_advanced(self,
                                  cameraName: str,
                                  size: AcqImageSize = AcqImageSize.FULL,
                                  exp_time: float = 1.0,
                                  binning: int = 1,
-                                 use_cca: bool = False,
                                  **kwargs) -> None:
         eer = kwargs.get("eer")
-        if use_cca:
+        if 'recording' in kwargs:
             for cam in self.com_object.CameraContinuousAcquisition.SupportedCameras:
                 if cam.Name == cameraName:
                     self.current_camera = cam
@@ -338,6 +359,11 @@ class AcquisitionObj(SpecialObj):
 
                 # End is exclusive (last frame + 1)
                 frame_ranges = [(i, min(i + group, total)) for i in range(0, total, group)]
+                max_fractions = capabilities.MaximumNumberOfDoseFractions
+                if len(frame_ranges) > max_fractions:
+                    raise ValueError("%d fractions exceed the camera maximum of %d, use "
+                                     "group_frames >= %d" % (len(frame_ranges), max_fractions,
+                                                             math.ceil(total / max_fractions)))
                 logging.debug("Using frame ranges: %s", frame_ranges)
                 for begin, end in frame_ranges:
                     dfd.AddRange(begin, end)
@@ -493,14 +519,14 @@ class Acquisition:
         :keyword AcqImageCorrection correction: Image correction
         :keyword AcqExposureMode exposure_mode: CCD exposure mode
         :keyword AcqShutterMode shutter_mode: CCD shutter mode
-        :keyword float pre_exp_time: The pre-exposure time in seconds.
-        :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds.
+        :keyword float pre_exp_time: The pre-exposure time in seconds. Requires shutter_mode BOTH, sets exposure_mode to PRE_EXPOSURE.
+        :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds. Requires pre_exp_time, sets exposure_mode to PRE_EXPOSURE_PAUSE.
         :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Advanced cameras only.
         :keyword bool electron_counting: Use counting mode. Advanced cameras only.
         :keyword bool eer: Use EER mode. Advanced cameras only.
         :keyword bool save_frames: Use to save movies. Advanced cameras only.
-        :keyword bool group_frames: Group frames into fractions of this size. Advanced cameras only.
-        :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Advanced cameras only.
+        :keyword int group_frames: Group frames into fractions of this size. The number of fractions cannot exceed the camera maximum. Advanced cameras only.
+        :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Must be > 0. Advanced cameras only.
         :keyword bool use_tecnaiccd: Use Tecnai CCD plugin to acquire image via Digital Micrograph, only for Gatan cameras. Requires Microscope() initialized with useTecnaiCCD=True
         :keyword bool wait: Block until the recording ends and movie frames are offloaded (see wait_for_frames). Advanced cameras only. Default False
         :returns: Image object
@@ -529,12 +555,14 @@ class Acquisition:
 
         camera_dict = self.__find_camera(cameraName, self.cameras, binning)
 
-        if kwargs.get("recording", False) and not camera_dict.get("supports_recording", False):
+        if "recording" in kwargs:
+            # RecordingDuration <= 0 means record until Stop(), and Wait() would raise
+            if kwargs["recording"] is None or kwargs["recording"] <= 0:
+                raise ValueError("Recording duration must be > 0 s")
+        if "recording" in kwargs and not camera_dict.get("supports_recording", False):
             raise NotImplementedError("Recording / continuous acquisition is not available")
 
-        csa, cca = camera_dict["supports_csa"], camera_dict["supports_cca"]
-
-        if not csa: # Use standard scripting
+        if not camera_dict["supports_csa"]: # Use standard scripting
             body = RequestBody(attr="tem.Acquisition.Cameras",
                                obj_cls=AcquisitionObj,
                                obj_method="set_tem_presets",
@@ -573,7 +601,6 @@ class Acquisition:
                                size=size,
                                exp_time=exp_time,
                                binning=binning,
-                               use_cca=cca,
                                **kwargs)
             self.__client.call(method="exec_special", body=body)
 
