@@ -139,8 +139,19 @@ class AcquisitionObj(SpecialObj):
             #self.com_object.CameraContinuousAcquisition.Wait()
             return None
         else:
+            from comtypes import COMError
+            csa = self.com_object.CameraSingleAcquisition
             t0 = time.time()
-            img = self.com_object.CameraSingleAcquisition.Acquire()
+            try:
+                img = csa.Acquire()
+            except COMError as e:
+                # E_INVALIDARG: CalculateNumberOfFrames can be wrong until the camera
+                # corrects exposure time and frames, then the acquisition may be retried
+                if e.hresult != -2147024809 or not kwargs.get('save_frames'):
+                    raise
+                logging.warning("Camera adjusted acquisition parameters, retrying")
+                self.set_dose_fractions(csa.CameraSettings, cameraName, **kwargs)
+                img = csa.Acquire()
             t1 = time.time()
             #self.com_object.CameraSingleAcquisition.Wait()
             image = convert_image(img, name=cameraName, advanced=True, **kwargs)
@@ -148,6 +159,14 @@ class AcquisitionObj(SpecialObj):
             logging.debug("\tAcquisition took %f s" % (t1 - t0))
             logging.debug("\tConverting image took %f s" % (t2 - t1))
             return image
+
+    def is_active(self) -> bool:
+        """ CSA/CCA IsActive raises until a camera has been assigned. """
+        from comtypes import COMError
+        try:
+            return self.com_object.IsActive
+        except COMError:
+            return False
 
     def restore_shutter(self,
                         cameraName: str,
@@ -288,6 +307,13 @@ class AcquisitionObj(SpecialObj):
                 raise RuntimeError("Electron counting should be enabled when using EER")
             if eer and 'group_frames' in kwargs:
                 raise RuntimeError("No frame grouping allowed when using EER")
+
+        self.set_dose_fractions(settings, cameraName, **kwargs)
+
+    def set_dose_fractions(self, settings, cameraName: str, **kwargs) -> None:
+        """ Define dose fractions for saving movie frames. """
+        capabilities = settings.Capabilities
+        eer = kwargs.get("eer")
 
         if capabilities.SupportsDoseFractions:
             dfd = settings.DoseFractionsDefinition
@@ -573,29 +599,33 @@ class Acquisition:
                     self.wait_for_frames()
                 return image
 
+    def __is_active(self, acq: str) -> bool:
+        body = RequestBody(attr=self.__id_adv + "." + acq,
+                           validator=bool,
+                           obj_cls=AcquisitionObj,
+                           obj_method="is_active")
+        return self.__client.call(method="exec_special", body=body)
+
     def __cca_is_active(self) -> bool:
-        body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.IsActive",
-                           validator=bool)
-        return self.__has_cca and self.__client.call(method="get", body=body)
+        return self.__has_cca and self.__is_active("CameraContinuousAcquisition")
 
     @property
     def is_acquiring(self) -> bool:
         """ True while an advanced camera is still acquiring or offloading
         movie frames to the storage server. Advanced cameras only.
+        On some cameras (e.g. Falcon 3EC) Acquire() returns only after offloading.
         """
         if not self.__has_csa:
             raise NotImplementedError("Advanced scripting acquisition is not available")
 
-        body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.IsActive",
-                           validator=bool)
-        return self.__client.call(method="get", body=body) or self.__cca_is_active()
+        return self.__is_active("CameraSingleAcquisition") or self.__cca_is_active()
 
     def wait_for_frames(self) -> None:
         """ Block until the last acquisitions and recordings have finished and
         their frames are offloaded to PathToImageStorage. Advanced cameras only.
 
-        Offloading is asynchronous, so for throughput you can take several
-        acquisitions first and wait once at the end.
+        If offloading is asynchronous on your camera, for throughput you can
+        take several acquisitions first and wait once at the end.
         """
         if not self.__has_csa:
             raise NotImplementedError("Advanced scripting acquisition is not available")

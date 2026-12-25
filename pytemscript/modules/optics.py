@@ -25,7 +25,14 @@ class Optics:
                            validator=dict,
                            obj_cls=AcquisitionObj,
                            obj_method="show_cameras")
-        cameras = self.__client.call(method="exec_special", body=body)
+        cameras = list(self.__client.call(method="exec_special", body=body))
+
+        if self.__client.has_advanced_iface:
+            body = RequestBody(attr="tem_adv.Acquisitions.CameraSingleAcquisition",
+                               validator=dict,
+                               obj_cls=AcquisitionObj,
+                               obj_method="show_cameras_csa")
+            cameras += list(self.__client.call(method="exec_special", body=body))
 
         return any("Falcon" in name for name in cameras)
 

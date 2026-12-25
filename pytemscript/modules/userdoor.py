@@ -16,7 +16,8 @@ class UserDoor:
     @property
     @lru_cache(maxsize=1)
     def __has_door(self) -> bool:
-        body = RequestBody(attr=self.__id, validator=bool)
+        # the object exists without the door license, but its members fail
+        body = RequestBody(attr=self.__id + ".State", validator=bool)
 
         return self.__client.call(method="has", body=body)
 
