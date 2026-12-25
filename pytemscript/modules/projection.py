@@ -21,29 +21,43 @@ class Projection:
     def __find_magnifications(self) -> None:
         if not self.__magnifications:
             logging.info("Querying magnification table..")
+            self.__scan_magnifications()
+            logging.info("Available magnifications: %s", self.__magnifications)
 
-            body = RequestBody(attr="tem.AutoNormalizeEnabled", value=False)
-            self.__client.call(method="set", body=body)
+    def __scan_magnifications(self) -> None:
+        """ Step through all magnification indices in imaging mode,
+        then restore the previous mode, index and AutoNormalize state.
+        """
+        autonorm = RequestBody(attr="tem.AutoNormalizeEnabled", validator=bool)
+        autonorm_was_on = self.__client.call(method="get", body=autonorm)
+        prev_mode = self.mode
+        saved_index = None
 
+        body = RequestBody(attr="tem.AutoNormalizeEnabled", value=False)
+        self.__client.call(method="set", body=body)
+        try:
             self.mode = ProjectionMode.IMAGING
             saved_index = self.magnification_index
-            previous_index = None
+            max_index = RequestBody(attr=self.__id + ".SubModeMaxIndex", validator=int)
             index = 1
             while True:
                 self.magnification_index = index
-                index = self.magnification_index
-                if index == previous_index:  # failed to set new index
-                    break
                 self.__magnifications[self.magnification] = (index, self.magnification_range)
-                previous_index = index
+                if index >= self.__client.call(method="get", body=max_index):
+                    # end of a submode: the next index starts a new one or does not exist
+                    try:
+                        self.magnification_index = index + 1
+                    except Exception:
+                        break
+                    if self.magnification_index != index + 1:
+                        break
                 index += 1
-            # restore initial mag
-            self.magnification_index = saved_index
-
-            body = RequestBody(attr="tem.AutoNormalizeEnabled", value=True)
+        finally:
+            if saved_index is not None:
+                self.magnification_index = saved_index
+            self.mode = ProjectionMode[prev_mode]
+            body = RequestBody(attr="tem.AutoNormalizeEnabled", value=autonorm_was_on)
             self.__client.call(method="set", body=body)
-
-            logging.info("Available magnifications: %s", self.__magnifications)
 
     @property
     def list_magnifications(self) -> Dict:

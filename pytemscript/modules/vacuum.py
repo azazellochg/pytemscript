@@ -13,7 +13,7 @@ class GaugesObj(SpecialObj):
         """ Returns a dict with vacuum gauges information. """
         gauges = OrderedDict()
         for g in self.com_object:
-            # g.Read()
+            g.Read()
             if g.Status == GaugeStatus.UNDEFINED:
                 # set manually if undefined, otherwise fails
                 pressure_level = GaugePressureLevel.UNDEFINED.name
