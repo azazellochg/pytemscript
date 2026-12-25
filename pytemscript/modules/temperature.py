@@ -13,7 +13,7 @@ class Temperature:
         self.__id = "tem.TemperatureControl"
         self.__id_adv = "tem_adv.TemperatureControl"
         self.__err_msg = "TemperatureControl is not available"
-        self.__err_msg_adv = "TemperatureControl advanced interface is not available. Requires TEM server 7.8+"
+        self.__err_msg_adv = "TemperatureControl advanced interface is not available. Requires TEM server 7.8+ and a license"
     
     @property
     @lru_cache(maxsize=1)
@@ -25,7 +25,8 @@ class Temperature:
     @property
     @lru_cache(maxsize=1)
     def __has_tmpctrl_adv(self) -> bool:
-        body = RequestBody(attr=self.__id_adv, validator=bool)
+        # the object exists without the license, but its members fail
+        body = RequestBody(attr=self.__id_adv + ".AutoloaderCompartment", validator=bool)
 
         return self.__client.call(method="has", body=body)
 
