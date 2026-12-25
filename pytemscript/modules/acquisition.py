@@ -476,6 +476,7 @@ class Acquisition:
         :keyword bool group_frames: Group frames into fractions of this size. Advanced cameras only.
         :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Advanced cameras only.
         :keyword bool use_tecnaiccd: Use Tecnai CCD plugin to acquire image via Digital Micrograph, only for Gatan cameras. Requires Microscope() initialized with useTecnaiCCD=True
+        :keyword bool wait: Block until the recording ends and movie frames are offloaded (see wait_for_frames). Advanced cameras only. Default False
         :returns: Image object
         :rtype: Image
 
@@ -495,6 +496,7 @@ class Acquisition:
             >>> print(img.width)
             4096
         """
+        wait = kwargs.pop("wait", False)
         if kwargs.get("use_tecnaiccd", False):
             return self.__acquire_with_tecnaiccd(cameraName, size, exp_time,
                                                  binning, **kwargs)
@@ -556,6 +558,8 @@ class Acquisition:
                                    **kwargs)
                 self.__client.call(method="exec_special", body=body)
                 logging.info("TEM image acquired on %s", cameraName)
+                if wait:
+                    self.wait_for_frames()
                 return None
             else:
                 body = RequestBody(attr=self.__id_adv,
@@ -565,7 +569,56 @@ class Acquisition:
                                    cameraName=cameraName,
                                    **kwargs)
                 image = self.__client.call(method="exec_special", body=body)
+                if wait:
+                    self.wait_for_frames()
                 return image
+
+    def __cca_is_active(self) -> bool:
+        body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.IsActive",
+                           validator=bool)
+        return self.__has_cca and self.__client.call(method="get", body=body)
+
+    @property
+    def is_acquiring(self) -> bool:
+        """ True while an advanced camera is still acquiring or offloading
+        movie frames to the storage server. Advanced cameras only.
+        """
+        if not self.__has_csa:
+            raise NotImplementedError("Advanced scripting acquisition is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.IsActive",
+                           validator=bool)
+        return self.__client.call(method="get", body=body) or self.__cca_is_active()
+
+    def wait_for_frames(self) -> None:
+        """ Block until the last acquisitions and recordings have finished and
+        their frames are offloaded to PathToImageStorage. Advanced cameras only.
+
+        Offloading is asynchronous, so for throughput you can take several
+        acquisitions first and wait once at the end.
+        """
+        if not self.__has_csa:
+            raise NotImplementedError("Advanced scripting acquisition is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.Wait()")
+        self.__client.call(method="exec", body=body)
+
+        # CCA Wait() throws if no RecordingDuration was set, so only call it when active
+        if self.__cca_is_active():
+            body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.Wait()")
+            self.__client.call(method="exec", body=body)
+        logging.info("Frames offloading completed")
+
+    def stop_recording(self) -> None:
+        """ Stop a continuous acquisition (recording) and wait until
+        frames are offloaded. Ceta 2 only.
+        """
+        if not self.__has_cca:
+            raise NotImplementedError("Continuous acquisition is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.Stop()")
+        self.__client.call(method="exec", body=body)
+        logging.info("Recording stopped")
 
     def acquire_stem_image(self,
                            cameraName: str,
