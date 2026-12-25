@@ -48,18 +48,15 @@ class LowDose:
         if self.is_available:
             body = RequestBody(attr=self.__id + ".LowDoseState", value=state)
             self.__client.call(method="set", body=body)
-            # LowDoseState updates at once, but LD ignores new commands until
-            # the button of the new state becomes active (6) after a few seconds
-            button = {LDState.SEARCH: "BtnSearchStatus",
-                      LDState.FOCUS1: "BtnFocusStatus",
-                      LDState.FOCUS2: "BtnFocusStatus",
-                      LDState.EXPOSURE: "BtnExposureStatus"}[LDState(state)]
-            body = RequestBody(attr=self.__id + "." + button, validator=int)
+            # the switch starts shortly after the request and takes up to ~7 s;
+            # the Low Dose button is re-enabled (ControlStatus bit 2) when done
+            time.sleep(1)
+            body = RequestBody(attr=self.__id + ".BtnLowDoseStatus", validator=int)
             timeout = time.time() + 15
-            while self.__client.call(method="get", body=body) != 6:
+            while not self.__client.call(method="get", body=body) & 2:
                 if time.time() > timeout:
                     raise RuntimeError("Low Dose did not switch to %s" % LDState(state).name)
-                time.sleep(0.25)
+                time.sleep(0.1)
         else:
             raise RuntimeError(self.__err_msg)
 
