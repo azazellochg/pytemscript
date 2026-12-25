@@ -60,8 +60,20 @@ class Temperature:
             body = RequestBody(attr=self.__id + ".RefrigerantLevel()",
                                validator=float, arg=dewar)
             return self.__client.call(method="exec", body=body)
+        elif self.__has_tmpctrl_adv:
+            body = RequestBody(attr=self.__adv_dewar(dewar) + ".RefrigerantLevel",
+                               validator=float)
+            return self.__client.call(method="get", body=body)
         else:
             raise NotImplementedError(self.__err_msg)
+
+    def __adv_dewar(self, dewar: RefrigerantDewar) -> str:
+        if dewar == RefrigerantDewar.AUTOLOADER_DEWAR:
+            return self.__id_adv + ".AutoloaderCompartment.Dewar"
+        elif dewar == RefrigerantDewar.COLUMN_DEWAR:
+            return self.__id_adv + ".ColumnCompartment.Dewar"
+        else:
+            raise NotImplementedError("%s is not available in the advanced interface" % dewar.name)
 
     @property
     def is_dewar_filling(self) -> bool:
@@ -85,6 +97,13 @@ class Temperature:
         if self.__has_tmpctrl:
             body = RequestBody(attr=self.__id + ".DewarsRemainingTime", validator=int)
             return self.__client.call(method="get", body=body)
+        elif self.__has_tmpctrl_adv:
+            times = []
+            for dewar in (RefrigerantDewar.AUTOLOADER_DEWAR, RefrigerantDewar.COLUMN_DEWAR):
+                body = RequestBody(attr=self.__adv_dewar(dewar) + ".DewarRemainingTime",
+                                   validator=float)
+                times.append(self.__client.call(method="get", body=body))
+            return int(min(times))
         else:
             raise NotImplementedError(self.__err_msg)
 
