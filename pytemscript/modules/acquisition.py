@@ -300,17 +300,18 @@ class AcquisitionObj(SpecialObj):
         # Set exposure after binning, since it adjusted automatically when binning is set
         settings.ExposureTime = exp_time
 
-        if 'align_image' in kwargs:
-            if capabilities.SupportsDriftCorrection:
-                settings.AlignImage = kwargs['align_image']
-            else:
-                raise NotImplementedError("This camera does not support drift correction")
+        # settings persist per camera between acquisitions, so always set them
+        align_image = bool(kwargs.get('align_image', False))
+        if capabilities.SupportsDriftCorrection:
+            settings.AlignImage = align_image
+        elif align_image:
+            raise NotImplementedError("This camera does not support drift correction")
 
-        if 'electron_counting' in kwargs:
-            if capabilities.SupportsElectronCounting:
-                settings.ElectronCounting = kwargs['electron_counting']
-            else:
-                raise NotImplementedError("This camera does not support electron counting")
+        counting = bool(kwargs.get('electron_counting', False))
+        if capabilities.SupportsElectronCounting:
+            settings.ElectronCounting = counting
+        elif counting:
+            raise NotImplementedError("This camera does not support electron counting")
 
         # EER saving is supported in TEM server 7.6 (Titan 3.6 / Talos 2.6)
         if hasattr(capabilities, 'SupportsEER'):
@@ -521,9 +522,9 @@ class Acquisition:
         :keyword AcqShutterMode shutter_mode: CCD shutter mode
         :keyword float pre_exp_time: The pre-exposure time in seconds. Requires shutter_mode BOTH, sets exposure_mode to PRE_EXPOSURE.
         :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds. Requires pre_exp_time, sets exposure_mode to PRE_EXPOSURE_PAUSE.
-        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Advanced cameras only.
-        :keyword bool electron_counting: Use counting mode. Advanced cameras only.
-        :keyword bool eer: Use EER mode. Advanced cameras only.
+        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Default False. Advanced cameras only.
+        :keyword bool electron_counting: Use counting mode. Default False. Advanced cameras only.
+        :keyword bool eer: Use EER mode, requires electron_counting=True. Advanced cameras only.
         :keyword bool save_frames: Use to save movies. Advanced cameras only.
         :keyword int group_frames: Group frames into fractions of this size. The number of fractions cannot exceed the camera maximum. Advanced cameras only.
         :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Must be > 0. Advanced cameras only.
