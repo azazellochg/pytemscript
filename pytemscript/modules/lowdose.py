@@ -1,3 +1,5 @@
+import time
+
 from ..utils.misc import RequestBody
 from ..utils.enums import LDState, LDStatus
 
@@ -46,6 +48,13 @@ class LowDose:
         if self.is_available:
             body = RequestBody(attr=self.__id + ".LowDoseState", value=state)
             self.__client.call(method="set", body=body)
+            # the state change is asynchronous and takes a few seconds
+            body = RequestBody(attr=self.__id + ".LowDoseState", validator=int)
+            timeout = time.time() + 10
+            while self.__client.call(method="get", body=body) != state:
+                if time.time() > timeout:
+                    raise RuntimeError("Low Dose did not switch to %s" % LDState(state).name)
+                time.sleep(0.5)
         else:
             raise RuntimeError(self.__err_msg)
 
