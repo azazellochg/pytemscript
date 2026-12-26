@@ -170,6 +170,17 @@ class AcquisitionObj(SpecialObj):
         except COMError:
             return False
 
+    def move_camera(self, cameraName: str, insert: bool) -> None:
+        """ Insert or retract an advanced camera, returns when the move is complete. """
+        for cam in self.com_object:
+            if cam.Name == cameraName:
+                if insert and not cam.IsInserted:
+                    cam.Insert()
+                elif not insert and cam.IsInserted:
+                    cam.Retract()
+                return
+        raise KeyError("No advanced camera with name %s" % cameraName)
+
     def restore_shutter(self,
                         cameraName: str,
                         prev_shutter_mode: int) -> None:
@@ -680,6 +691,34 @@ class Acquisition:
         body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.Stop()")
         self.__client.call(method="exec", body=body)
         logging.info("Recording stopped")
+
+    def insert_camera(self, cameraName: str) -> None:
+        """ Insert a camera, returns when it is fully inserted.
+        Advanced cameras only (Ceta, Falcon).
+
+        :param str cameraName: Camera name
+        """
+        self.__move_camera(cameraName, insert=True)
+
+    def retract_camera(self, cameraName: str) -> None:
+        """ Retract a camera, returns when it is fully retracted.
+        Advanced cameras only (Ceta, Falcon).
+
+        :param str cameraName: Camera name
+        """
+        self.__move_camera(cameraName, insert=False)
+
+    def __move_camera(self, cameraName: str, insert: bool) -> None:
+        if not self.__client.has_advanced_iface:
+            raise NotImplementedError("Advanced scripting is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".Cameras",
+                           obj_cls=AcquisitionObj,
+                           obj_method="move_camera",
+                           cameraName=cameraName,
+                           insert=insert)
+        self.__client.call(method="exec_special", body=body)
+        logging.info("Camera %s %s", cameraName, "inserted" if insert else "retracted")
 
     def acquire_stem_image(self,
                            cameraName: str,
