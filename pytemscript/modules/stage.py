@@ -97,12 +97,12 @@ class Stage:
             if speed is not None:
                 body = RequestBody(attr=self.__id, obj_cls=StageObj,
                                    obj_method="set", axes=axes, speed=speed,
-                                   method="GoToWithSpeed", **new_coords)
+                                   method="GotoWithSpeed", **new_coords)
                 self.__client.call(method="exec_special", body=body)
             else:
                 body = RequestBody(attr=self.__id, obj_cls=StageObj,
                                    obj_method="set", axes=axes,
-                                   method="GoTo", **new_coords)
+                                   method="Goto", **new_coords)
                 self.__client.call(method="exec_special", body=body)
 
         self._wait_for_stage(tries=10)

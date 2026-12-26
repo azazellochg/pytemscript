@@ -276,7 +276,7 @@ class StageObj(SpecialObj):
             method: str = "MoveTo",
             **kwargs) -> None:
         """ Execute stage move to a new position. """
-        if method not in ["MoveTo", "GoTo", "GoToWithSpeed"]:
+        if method not in ["MoveTo", "Goto", "GotoWithSpeed"]:
             raise NotImplementedError("Method %s is not implemented" % method)
 
         pos = self.com_object.Position

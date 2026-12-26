@@ -68,7 +68,7 @@ class Apertures:
     def __init__(self, client):
         self.__client = client
         self.__id = "tem.ApertureMechanismCollection"
-        self.__id_adv = "tem_adv.PhasePlate"
+        self.__id_adv = "tem_adv.Phaseplate"
         self.__err_msg = "Apertures interface is not available. Requires a separate license"
         self.__err_msg_vpp = "Either no VPP found or it's not enabled and inserted"
 
