@@ -158,10 +158,14 @@ class AcquisitionObj(SpecialObj):
             #self.com_object.CameraSingleAcquisition.Wait()
             image = convert_image(img, name=cameraName, advanced=True, **kwargs)
             t2 = time.time()
-            # the camera silently skips alignment if there are too few frames
-            if kwargs.get('align_image') and image.metadata.get('AlignIntegratedImage') == 'FALSE':
-                logging.warning("Camera did not align the image, the exposure may be too short "
-                                "(e.g. Falcon 3EC needs at least 190 frames)")
+            if image.metadata.get('AlignIntegratedImage') == 'FALSE':
+                # without alignment the camera repeats the drift values of its last aligned image
+                for key in [k for k in image.metadata if k.startswith('DriftCorrect')]:
+                    del image.metadata[key]
+                # the camera silently skips alignment if there are too few frames
+                if kwargs.get('align_image'):
+                    logging.warning("Camera did not align the image, the exposure may be too short "
+                                    "(e.g. Falcon 3EC needs at least 190 frames)")
             logging.debug("\tAcquisition took %f s" % (t1 - t0))
             logging.debug("\tConverting image took %f s" % (t2 - t1))
             return image
