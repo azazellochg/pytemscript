@@ -56,6 +56,8 @@ class AperturesObj(SpecialObj):
                     return
                 else:
                     raise RuntimeError("Could not select aperture %s=%d" % (name.name, size))
+        sizes = [int(a.Diameter) for a in ap.ApertureCollection]
+        raise ValueError("No %s aperture of size %d, available: %s" % (name.name, size, sizes))
 
 
 class Apertures:
@@ -66,7 +68,7 @@ class Apertures:
     def __init__(self, client):
         self.__client = client
         self.__id = "tem.ApertureMechanismCollection"
-        self.__id_adv = "tem_adv.PhasePlate"
+        self.__id_adv = "tem_adv.Phaseplate"
         self.__err_msg = "Apertures interface is not available. Requires a separate license"
         self.__err_msg_vpp = "Either no VPP found or it's not enabled and inserted"
 
@@ -85,7 +87,7 @@ class Apertures:
         try:
             body = RequestBody(attr=self.__id_adv + ".GetCurrentPresetPosition", validator=int)
             return self.__client.call(method="get", body=body) + 1
-        except:
+        except Exception:
             raise RuntimeError(self.__err_msg_vpp)
 
     def vpp_next_position(self) -> None:
@@ -95,7 +97,7 @@ class Apertures:
         try:
             body = RequestBody(attr=self.__id_adv + ".SelectNextPresetPosition()")
             self.__client.call(method="exec", body=body)
-        except:
+        except Exception:
             raise RuntimeError(self.__err_msg_vpp)
 
     def enable(self, aperture: MechanismId) -> None:

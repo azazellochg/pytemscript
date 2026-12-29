@@ -1,4 +1,3 @@
-import logging
 from typing import Union
 
 from ..utils.misc import RequestBody
@@ -65,14 +64,10 @@ class Optics:
         body = RequestBody(attr="tem.Illumination.BeamBlanked", value=True)
         self.__client.call(method="set", body=body)
 
-        logging.warning("Falcon protector might delay blanker response")
-
     def beam_unblank(self) -> None:
         """ Deactivates the beam blanker. """
         body = RequestBody(attr="tem.Illumination.BeamBlanked", value=False)
         self.__client.call(method="set", body=body)
-
-        logging.warning("Falcon protector might delay blanker response")
 
     def normalize_all(self) -> None:
         """ Normalize all lenses. """

@@ -1,3 +1,5 @@
+import time
+
 from ..utils.misc import RequestBody
 from ..utils.enums import LDState, LDStatus
 
@@ -46,6 +48,15 @@ class LowDose:
         if self.is_available:
             body = RequestBody(attr=self.__id + ".LowDoseState", value=state)
             self.__client.call(method="set", body=body)
+            # the switch starts shortly after the request and takes up to ~7 s;
+            # the Low Dose button is re-enabled (ControlStatus bit 2) when done
+            time.sleep(1)
+            body = RequestBody(attr=self.__id + ".BtnLowDoseStatus", validator=int)
+            timeout = time.time() + 15
+            while not self.__client.call(method="get", body=body) & 2:
+                if time.time() > timeout:
+                    raise RuntimeError("Low Dose did not switch to %s" % LDState(state).name)
+                time.sleep(0.1)
         else:
             raise RuntimeError(self.__err_msg)
 

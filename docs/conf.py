@@ -21,7 +21,9 @@ copyright = '2012-2021, Tore Niermann; 2022-2026, Grigory Sharov'
 author = 'Tore Niermann, Grigory Sharov'
 
 # The full version, including alpha/beta/rc tags
-release = '3.0.1'
+from pytemscript import __version__
+release = __version__
+version = release
 
 # -- General configuration ---------------------------------------------------
 # If your documentation needs a minimal Sphinx version, state it here.
@@ -55,8 +57,11 @@ pygments_style = 'sphinx'
 # a list of builtin themes.
 #
 html_theme = 'sphinx_rtd_theme'
-html_theme_options = {
-    'sticky_navigation': False,
-    'collapse_navigation': False,
-    'navigation_depth': 2
+html_theme_options = {'sticky_navigation': False, 'collapse_navigation': False, 'navigation_depth': 2}
+html_context = {
+    "display_github": True,
+    "github_user": "azazellochg",
+    "github_repo": "pytemscript",
+    "github_version": "master",
+    "conf_py_path": "/docs/"
 }

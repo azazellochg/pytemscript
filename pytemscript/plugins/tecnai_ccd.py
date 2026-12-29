@@ -18,6 +18,7 @@ class TecnaiCCDPlugin:
     def _find_camera(self, name: str):
         """Find camera index by name. """
         for i in range(self.ccd_plugin.NumberOfCameras):
+            self.ccd_plugin.CurrentCamera = i
             if self.ccd_plugin.CameraName == name:
                 return i
         raise KeyError("No camera with name %s" % name)
@@ -27,9 +28,8 @@ class TecnaiCCDPlugin:
                       size: AcqImageSize = AcqImageSize.FULL,
                       exp_time: float = 1,
                       binning: int = 1,
-                      camerasize: int = 1024,
                       **kwargs) -> Image:
-        self._set_camera_param(cameraName, size, exp_time, binning, camerasize, **kwargs)
+        self._set_camera_param(cameraName, size, exp_time, binning, **kwargs)
         if not self.ccd_plugin.IsAcquiring:
             #img = self.ccd_plugin.AcquireImageNotShown(id=1)
             #self.ccd_plugin.AcquireAndShowImage(mode)
@@ -60,13 +60,18 @@ class TecnaiCCDPlugin:
                           size: AcqImageSize,
                           exp_time: float,
                           binning: int,
-                          camerasize: int,
                           **kwargs):
         """ Find the TEM camera and set its params. """
         camera_index = self._find_camera(name)
         self._img_params['bit_depth'] = self.ccd_plugin.PixelDepth(camera_index)
 
         self.ccd_plugin.CurrentCamera = camera_index
+        # unknown DM functions open a modal error in DM that hangs the plugin
+        if not all(self._function_exists(f) for f in ("CameraGetActiveCameraID", "CameraGetSize")):
+            raise RuntimeError("Digital Micrograph is too old: cannot get camera size")
+        script = "number w, h; CameraGetSize(CameraGetActiveCameraID(), w, h); Exit(%s)"
+        cam_width = int(self.ccd_plugin.ExecuteScript(script % "w"))
+        cam_height = int(self.ccd_plugin.ExecuteScript(script % "h"))
 
         if self.ccd_plugin.IsRetractable:
             if not self.ccd_plugin.IsInserted:
@@ -84,8 +89,8 @@ class TecnaiCCDPlugin:
         speed = kwargs.get("speed", AcqSpeed.SINGLEFRAME)
         self.ccd_plugin.Speed = speed
 
-        max_width = camerasize // binning
-        max_height = camerasize // binning
+        max_width = cam_width // binning
+        max_height = cam_height // binning
 
         if size == AcqImageSize.FULL:
             self.ccd_plugin.CameraLeft = 0
@@ -106,11 +111,6 @@ class TecnaiCCDPlugin:
         self._img_params['width'] = self.ccd_plugin.CameraRight - self.ccd_plugin.CameraLeft
         self._img_params['height'] = self.ccd_plugin.CameraBottom - self.ccd_plugin.CameraTop
 
-    def _run_command(self, command: str, *args):
-        exists = self.ccd_plugin.ExecuteScript('DoesFunctionExist("%s")' % command)
-
-        if exists:
-            cmd = command % args
-            ret = self.ccd_plugin.ExecuteScriptFile(cmd)
-            if ret:
-                raise Exception("Command %s failed" % cmd)
+    def _function_exists(self, name: str) -> bool:
+        """ ExecuteScript returns the value passed to Exit(). """
+        return self.ccd_plugin.ExecuteScript('Exit(DoesFunctionExist("%s"))' % name) == 1

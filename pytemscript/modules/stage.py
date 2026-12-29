@@ -29,7 +29,7 @@ class Stage:
             body = RequestBody(attr=self.__id + ".Status", validator=int)
             if self.__client.call(method="get", body=body) != StageStatus.READY:
                 logging.info("Stage is not ready, waiting..")
-                tries += 1
+                attempt += 1
                 time.sleep(1)
             else:
                 break
@@ -54,6 +54,8 @@ class Stage:
         if relative:
             current_pos = self.position
             for axis in kwargs:
+                if axis == 'b' and current_pos.get('b') is None:
+                    raise KeyError("B-axis is not available")
                 kwargs[axis] += current_pos[axis]
 
         # convert units to meters and radians
@@ -66,8 +68,8 @@ class Stage:
             if kwargs.get(axis) is not None:
                 new_coords.update({axis: math.radians(kwargs[axis])})
 
-        if speed is not None and not (0.0 <= speed <= 1.0):
-            raise ValueError("Speed must be within 0.0-1.0 range")
+        if speed is not None and not (0.0 < speed <= 1.0):
+            raise ValueError("Speed must be > 0.0 and <= 1.0")
 
         if 'b' in new_coords and not self._beta_available:
             raise KeyError("B-axis is not available")
@@ -78,7 +80,7 @@ class Stage:
             if key not in 'xyzab':
                 raise ValueError("Unexpected axis: %s" % key)
             if value < limits[key]['min'] or value > limits[key]['max']:
-                raise ValueError('Stage position %s=%s is out of range' % (value, key))
+                raise ValueError('Stage position %s=%s is out of range' % (key, value))
             axes |= getattr(StageAxes, key.upper())
 
         # X and Y - 1000 to + 1000(micrometers)
@@ -95,12 +97,12 @@ class Stage:
             if speed is not None:
                 body = RequestBody(attr=self.__id, obj_cls=StageObj,
                                    obj_method="set", axes=axes, speed=speed,
-                                   method="GoToWithSpeed", **new_coords)
+                                   method="GotoWithSpeed", **new_coords)
                 self.__client.call(method="exec_special", body=body)
             else:
                 body = RequestBody(attr=self.__id, obj_cls=StageObj,
                                    obj_method="set", axes=axes,
-                                   method="GoTo", **new_coords)
+                                   method="Goto", **new_coords)
                 self.__client.call(method="exec_special", body=body)
 
         self._wait_for_stage(tries=10)
@@ -156,9 +158,13 @@ class Stage:
         self.go_to(x=0, y=0, z=0, a=0)
 
     @property
-    @lru_cache(maxsize=1)
     def limits(self) -> Dict:
-        """ Returns a dict with stage move limits. """
+        """ Returns a dict with stage move limits for the current holder. """
+        return self.__limits(self.holder)
+
+    @lru_cache(maxsize=1)
+    def __limits(self, holder: str) -> Dict:
+        # limits depend on the holder, so cache per holder type
         body = RequestBody(attr=self.__id, validator=dict,
                            obj_cls=StageObj, obj_method="limits")
         return self.__client.call(method="exec_special", body=body)

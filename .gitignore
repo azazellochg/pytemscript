@@ -6,15 +6,14 @@
 .idea
 
 #### Python
-build/
 dist/
 *.egg-info/
 *.egg
 *.py[cod]
 __pycache__/
 *~
-.directory
 
 #### Other
+.directory
 docs/_build
 pytemscript/clients/grpc_modules

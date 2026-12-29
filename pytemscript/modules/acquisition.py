@@ -1,11 +1,13 @@
 from typing import Optional, Dict
+import math
 import time
 import logging
 from datetime import datetime
 from functools import lru_cache
 
 from ..utils.misc import RequestBody, convert_image
-from ..utils.enums import AcqImageSize, AcqShutterMode, PlateLabelDateFormat, ScreenPosition
+from ..utils.enums import (AcqImageSize, AcqShutterMode, AcqExposureMode,
+                           PlateLabelDateFormat, ScreenPosition)
 from .extras import Image, SpecialObj
 
 
@@ -32,12 +34,13 @@ class AcquisitionObj(SpecialObj):
                      exp_time: float) -> None:
         """ Expose a film. """
         film = self.com_object
-        film.PlateLabelDataType = PlateLabelDateFormat.DDMMYY
+        film.PlateLabelDateType = PlateLabelDateFormat.DDMMYY
         exp_num = film.ExposureNumber
         film.ExposureNumber = exp_num + 1
         film.MainScreen = ScreenPosition.UP
         film.ScreenDim = True
         film.FilmText = film_text.strip()[:96]
+        film.ManualExposure = True
         film.ManualExposureTime = exp_time
         film.TakeExposure()
 
@@ -138,15 +141,53 @@ class AcquisitionObj(SpecialObj):
             #self.com_object.CameraContinuousAcquisition.Wait()
             return None
         else:
+            from comtypes import COMError
+            csa = self.com_object.CameraSingleAcquisition
             t0 = time.time()
-            img = self.com_object.CameraSingleAcquisition.Acquire()
+            try:
+                img = csa.Acquire()
+            except COMError as e:
+                # E_INVALIDARG: CalculateNumberOfFrames can be wrong until the camera
+                # corrects exposure time and frames, then the acquisition may be retried
+                if e.hresult != -2147024809 or not kwargs.get('save_frames'):
+                    raise
+                logging.warning("Camera adjusted acquisition parameters, retrying")
+                self.set_dose_fractions(csa.CameraSettings, cameraName, **kwargs)
+                img = csa.Acquire()
             t1 = time.time()
             #self.com_object.CameraSingleAcquisition.Wait()
             image = convert_image(img, name=cameraName, advanced=True, **kwargs)
             t2 = time.time()
+            if image.metadata.get('AlignIntegratedImage') == 'FALSE':
+                # without alignment the camera repeats the drift values of its last aligned image
+                for key in [k for k in image.metadata if k.startswith('DriftCorrect')]:
+                    del image.metadata[key]
+                # the camera silently skips alignment if there are too few frames
+                if kwargs.get('align_image'):
+                    logging.warning("Camera did not align the image, the exposure may be too short "
+                                    "(e.g. Falcon 3EC needs at least 190 frames)")
             logging.debug("\tAcquisition took %f s" % (t1 - t0))
             logging.debug("\tConverting image took %f s" % (t2 - t1))
             return image
+
+    def is_active(self) -> bool:
+        """ CSA/CCA IsActive raises until a camera has been assigned. """
+        from comtypes import COMError
+        try:
+            return self.com_object.IsActive
+        except COMError:
+            return False
+
+    def move_camera(self, cameraName: str, insert: bool) -> None:
+        """ Insert or retract an advanced camera, returns when the move is complete. """
+        for cam in self.com_object:
+            if cam.Name == cameraName:
+                if insert and not cam.IsInserted:
+                    cam.Insert()
+                elif not insert and cam.IsInserted:
+                    cam.Retract()
+                return
+        raise KeyError("No advanced camera with name %s" % cameraName)
 
     def restore_shutter(self,
                         cameraName: str,
@@ -194,31 +235,50 @@ class AcquisitionObj(SpecialObj):
             # Save previous global shutter mode
             prev_shutter_mode = info.ShutterMode
             info.ShutterMode = kwargs['shutter_mode']
-        if 'pre_exp_time' in kwargs:
-            if kwargs['shutter_mode'] != AcqShutterMode.BOTH:
-                raise RuntimeError("Pre-exposures can only be be done "
-                                   "when the shutter mode is set to BOTH")
-            settings.PreExposureTime = kwargs['pre_exp_time']
-        if 'pre_exp_pause_time' in kwargs:
-            if kwargs['shutter_mode'] != AcqShutterMode.BOTH:
-                raise RuntimeError("Pre-exposures can only be be done when "
-                                   "the shutter mode is set to BOTH")
-            settings.PreExposurePauseTime = kwargs['pre_exp_pause_time']
+        if 'pre_exp_time' in kwargs or 'pre_exp_pause_time' in kwargs:
+            self.__set_pre_exposure(info, settings, **kwargs)
 
         # Set exposure after binning, since it adjusted automatically when binning is set
         settings.ExposureTime = exp_time
 
         return prev_shutter_mode
 
+    @staticmethod
+    def __set_pre_exposure(info, settings, **kwargs) -> None:
+        """ Pre-exposure times only take effect in a pre-exposure ExposureMode. """
+        if info.ShutterMode != AcqShutterMode.BOTH:
+            raise RuntimeError("Pre-exposures can only be done "
+                               "when the shutter mode is set to BOTH")
+        if 'pre_exp_time' not in kwargs:
+            raise ValueError("pre_exp_pause_time requires pre_exp_time")
+
+        use_pause = 'pre_exp_pause_time' in kwargs
+        mode = AcqExposureMode.PRE_EXPOSURE_PAUSE if use_pause else AcqExposureMode.PRE_EXPOSURE
+        if 'exposure_mode' in kwargs and kwargs['exposure_mode'] != mode:
+            raise ValueError("exposure_mode must be %s when using %s" % (
+                mode.name, "pre_exp_pause_time" if use_pause else "pre_exp_time"))
+
+        limits = [("pre_exp_time", "PreExposureTime",
+                   settings.MinPreExposureTime, settings.MaxPreExposureTime)]
+        if use_pause:
+            limits.append(("pre_exp_pause_time", "PreExposurePauseTime",
+                           settings.MinPreExposurePauseTime, settings.MaxPreExposurePauseTime))
+        for kw, attr, vmin, vmax in limits:
+            if not (vmin <= kwargs[kw] <= vmax):
+                raise ValueError("%s=%s is outside of range %s-%s s" % (kw, kwargs[kw], vmin, vmax))
+
+        settings.ExposureMode = mode
+        for kw, attr, _, _ in limits:
+            setattr(settings, attr, float(kwargs[kw]))
+
     def set_tem_presets_advanced(self,
                                  cameraName: str,
                                  size: AcqImageSize = AcqImageSize.FULL,
                                  exp_time: float = 1.0,
                                  binning: int = 1,
-                                 use_cca: bool = False,
                                  **kwargs) -> None:
         eer = kwargs.get("eer")
-        if use_cca:
+        if 'recording' in kwargs:
             for cam in self.com_object.CameraContinuousAcquisition.SupportedCameras:
                 if cam.Name == cameraName:
                     self.current_camera = cam
@@ -259,17 +319,18 @@ class AcquisitionObj(SpecialObj):
         # Set exposure after binning, since it adjusted automatically when binning is set
         settings.ExposureTime = exp_time
 
-        if 'align_image' in kwargs:
-            if capabilities.SupportsDriftCorrection:
-                settings.AlignImage = kwargs['align_image']
-            else:
-                raise NotImplementedError("This camera does not support drift correction")
+        # settings persist per camera between acquisitions, so always set them
+        align_image = bool(kwargs.get('align_image', False))
+        if capabilities.SupportsDriftCorrection:
+            settings.AlignImage = align_image
+        elif align_image:
+            raise NotImplementedError("This camera does not support drift correction")
 
-        if 'electron_counting' in kwargs:
-            if capabilities.SupportsElectronCounting:
-                settings.ElectronCounting = kwargs['electron_counting']
-            else:
-                raise NotImplementedError("This camera does not support electron counting")
+        counting = bool(kwargs.get('electron_counting', False))
+        if capabilities.SupportsElectronCounting:
+            settings.ElectronCounting = counting
+        elif counting:
+            raise NotImplementedError("This camera does not support electron counting")
 
         # EER saving is supported in TEM server 7.6 (Titan 3.6 / Talos 2.6)
         if hasattr(capabilities, 'SupportsEER'):
@@ -287,6 +348,13 @@ class AcquisitionObj(SpecialObj):
                 raise RuntimeError("Electron counting should be enabled when using EER")
             if eer and 'group_frames' in kwargs:
                 raise RuntimeError("No frame grouping allowed when using EER")
+
+        self.set_dose_fractions(settings, cameraName, **kwargs)
+
+    def set_dose_fractions(self, settings, cameraName: str, **kwargs) -> None:
+        """ Define dose fractions for saving movie frames. """
+        capabilities = settings.Capabilities
+        eer = kwargs.get("eer")
 
         if capabilities.SupportsDoseFractions:
             dfd = settings.DoseFractionsDefinition
@@ -309,17 +377,23 @@ class AcquisitionObj(SpecialObj):
                     raise ValueError("Frame group size cannot exceed maximum possible "
                                      "number of frames: %d. Change exposure time." % total)
 
-                frame_ranges = [(i, min(i + group, total)) for i in range(0, total-1, group)]
-                logging.debug("Using frame ranges: %s", frame_ranges[:-1])
-                for i in frame_ranges[:-1]:
-                    dfd.AddRange(i[0], i[1])
+                # End is exclusive (last frame + 1)
+                frame_ranges = [(i, min(i + group, total)) for i in range(0, total, group)]
+                max_fractions = capabilities.MaximumNumberOfDoseFractions
+                if len(frame_ranges) > max_fractions:
+                    raise ValueError("%d fractions exceed the camera maximum of %d, use "
+                                     "group_frames >= %d" % (len(frame_ranges), max_fractions,
+                                                             math.ceil(total / max_fractions)))
+                logging.debug("Using frame ranges: %s", frame_ranges)
+                for begin, end in frame_ranges:
+                    dfd.AddRange(begin, end)
 
                 logging.info("Movie of %d fractions (%d frames, group=%d) "
                              "will be saved to: %s.mrc",
-                             len(frame_ranges)-1, total, group, output)
+                             len(frame_ranges), total, group, output)
                 logging.info("MRC format can only contain images of up to "
                              "16-bits per pixel, to get true CameraCounts "
-                             "multiply pixels by PixelToValueCameraCounts "
+                             "multiply pixels by PixelValueToCameraCounts "
                              "factor found in the metadata")
             else:
                 logging.info("Movie of %d frames will be saved to: %s.eer",
@@ -429,7 +503,6 @@ class Acquisition:
                                  size: AcqImageSize,
                                  exp_time: float,
                                  binning: int,
-                                 camerasize: int,
                                  **kwargs) -> Image:
         if not self.__client.has_ccd_iface:
             raise RuntimeError("Tecnai CCD plugin not found, did you "
@@ -445,7 +518,6 @@ class Acquisition:
                                size=size,
                                exp_time=exp_time,
                                binning=binning,
-                               camerasize=camerasize,
                                **kwargs)
             image = self.__client.call(method="exec_special", body=body)
             logging.info("TEM image acquired on %s", cameraName)
@@ -467,15 +539,16 @@ class Acquisition:
         :keyword AcqImageCorrection correction: Image correction
         :keyword AcqExposureMode exposure_mode: CCD exposure mode
         :keyword AcqShutterMode shutter_mode: CCD shutter mode
-        :keyword float pre_exp_time: The pre-exposure time in seconds.
-        :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds.
-        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Advanced cameras only.
-        :keyword bool electron_counting: Use counting mode. Advanced cameras only.
-        :keyword bool eer: Use EER mode. Advanced cameras only.
+        :keyword float pre_exp_time: The pre-exposure time in seconds. Requires shutter_mode BOTH, sets exposure_mode to PRE_EXPOSURE.
+        :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds. Requires pre_exp_time, sets exposure_mode to PRE_EXPOSURE_PAUSE.
+        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Default False. The camera skips it if there are too few frames, check AlignIntegratedImage in the image metadata. Advanced cameras only.
+        :keyword bool electron_counting: Use counting mode. Default False. Advanced cameras only.
+        :keyword bool eer: Use EER mode, requires electron_counting=True. Advanced cameras only.
         :keyword bool save_frames: Use to save movies. Advanced cameras only.
-        :keyword bool group_frames: Group frames into fractions of this size. Advanced cameras only.
-        :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Advanced cameras only.
+        :keyword int group_frames: Group frames into fractions of this size. The number of fractions cannot exceed the camera maximum. Advanced cameras only.
+        :keyword float recording: minimum amount of time the acquisition will take, as it will take as much complete frames with the set exposure time as is needed to get to the set RecordingDuration. E.g. if the exposure time is 0.5 and the RecordingDuration is 2.3, there will be an acquisition of 2.5 (5 frames). Must be > 0. Advanced cameras only.
         :keyword bool use_tecnaiccd: Use Tecnai CCD plugin to acquire image via Digital Micrograph, only for Gatan cameras. Requires Microscope() initialized with useTecnaiCCD=True
+        :keyword bool wait: Block until the recording ends and movie frames are offloaded (see wait_for_frames). Advanced cameras only. Default False
         :returns: Image object
         :rtype: Image
 
@@ -495,19 +568,21 @@ class Acquisition:
             >>> print(img.width)
             4096
         """
-        camera_dict = self.__find_camera(cameraName, self.cameras, binning)
-
+        wait = kwargs.pop("wait", False)
         if kwargs.get("use_tecnaiccd", False):
             return self.__acquire_with_tecnaiccd(cameraName, size, exp_time,
-                                                 binning, camera_dict["width"],
-                                                 **kwargs)
+                                                 binning, **kwargs)
 
-        if kwargs.get("recording", False) and not camera_dict.get("supports_recording", False):
+        camera_dict = self.__find_camera(cameraName, self.cameras, binning)
+
+        if "recording" in kwargs:
+            # RecordingDuration <= 0 means record until Stop(), and Wait() would raise
+            if kwargs["recording"] is None or kwargs["recording"] <= 0:
+                raise ValueError("Recording duration must be > 0 s")
+        if "recording" in kwargs and not camera_dict.get("supports_recording", False):
             raise NotImplementedError("Recording / continuous acquisition is not available")
 
-        csa, cca = camera_dict["supports_csa"], camera_dict["supports_cca"]
-
-        if not csa: # Use standard scripting
+        if not camera_dict["supports_csa"]: # Use standard scripting
             body = RequestBody(attr="tem.Acquisition.Cameras",
                                obj_cls=AcquisitionObj,
                                obj_method="set_tem_presets",
@@ -518,22 +593,23 @@ class Acquisition:
                                **kwargs)
             prev_shutter_mode = self.__client.call(method="exec_special", body=body)
 
-            self.__check_prerequisites()
-            body = RequestBody(attr="tem.Acquisition",
-                               obj_cls=AcquisitionObj,
-                               obj_method="acquire",
-                               cameraName=cameraName,
-                               **kwargs)
-            image = self.__client.call(method="exec_special", body=body)
-            logging.info("TEM image acquired on %s", cameraName)
-
-            if prev_shutter_mode is not None:
-                body = RequestBody(attr="tem.Acquisition.Cameras",
+            try:
+                self.__check_prerequisites()
+                body = RequestBody(attr="tem.Acquisition",
                                    obj_cls=AcquisitionObj,
-                                   obj_method="restore_shutter",
+                                   obj_method="acquire",
                                    cameraName=cameraName,
-                                   prev_shutter_mode=prev_shutter_mode)
-                self.__client.call(method="exec_special", body=body)
+                                   **kwargs)
+                image = self.__client.call(method="exec_special", body=body)
+                logging.info("TEM image acquired on %s", cameraName)
+            finally:
+                if prev_shutter_mode is not None:
+                    body = RequestBody(attr="tem.Acquisition.Cameras",
+                                       obj_cls=AcquisitionObj,
+                                       obj_method="restore_shutter",
+                                       cameraName=cameraName,
+                                       prev_shutter_mode=prev_shutter_mode)
+                    self.__client.call(method="exec_special", body=body)
 
             return image
 
@@ -545,7 +621,6 @@ class Acquisition:
                                size=size,
                                exp_time=exp_time,
                                binning=binning,
-                               use_cca=cca,
                                **kwargs)
             self.__client.call(method="exec_special", body=body)
 
@@ -554,10 +629,11 @@ class Acquisition:
                                    obj_cls=AcquisitionObj,
                                    obj_method="acquire_advanced",
                                    cameraName=cameraName,
-                                   recording=kwargs["recording"],
                                    **kwargs)
                 self.__client.call(method="exec_special", body=body)
                 logging.info("TEM image acquired on %s", cameraName)
+                if wait:
+                    self.wait_for_frames()
                 return None
             else:
                 body = RequestBody(attr=self.__id_adv,
@@ -567,7 +643,90 @@ class Acquisition:
                                    cameraName=cameraName,
                                    **kwargs)
                 image = self.__client.call(method="exec_special", body=body)
+                if wait:
+                    self.wait_for_frames()
                 return image
+
+    def __is_active(self, acq: str) -> bool:
+        body = RequestBody(attr=self.__id_adv + "." + acq,
+                           validator=bool,
+                           obj_cls=AcquisitionObj,
+                           obj_method="is_active")
+        return self.__client.call(method="exec_special", body=body)
+
+    def __cca_is_active(self) -> bool:
+        return self.__has_cca and self.__is_active("CameraContinuousAcquisition")
+
+    @property
+    def is_acquiring(self) -> bool:
+        """ True while an advanced camera is still acquiring or offloading
+        movie frames to the storage server. Advanced cameras only.
+        On some cameras (e.g. Falcon 3EC) Acquire() returns only after offloading.
+        """
+        if not self.__has_csa:
+            raise NotImplementedError("Advanced scripting acquisition is not available")
+
+        return self.__is_active("CameraSingleAcquisition") or self.__cca_is_active()
+
+    def wait_for_frames(self) -> None:
+        """ Block until the last acquisitions and recordings have finished and
+        their frames are offloaded to PathToImageStorage. Advanced cameras only.
+
+        If offloading is asynchronous on your camera, for throughput you can
+        take several acquisitions first and wait once at the end.
+        """
+        if not self.__has_csa:
+            raise NotImplementedError("Advanced scripting acquisition is not available")
+
+        # Wait() raises until a camera has been assigned
+        if self.__is_active("CameraSingleAcquisition"):
+            body = RequestBody(attr=self.__id_adv + ".CameraSingleAcquisition.Wait()")
+            self.__client.call(method="exec", body=body)
+
+        # CCA Wait() throws if no RecordingDuration was set, so only call it when active
+        if self.__cca_is_active():
+            body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.Wait()")
+            self.__client.call(method="exec", body=body)
+        logging.info("Frames offloading completed")
+
+    def stop_recording(self) -> None:
+        """ Stop a continuous acquisition (recording) and wait until
+        frames are offloaded. Ceta 2 only.
+        """
+        if not self.__has_cca:
+            raise NotImplementedError("Continuous acquisition is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".CameraContinuousAcquisition.Stop()")
+        self.__client.call(method="exec", body=body)
+        logging.info("Recording stopped")
+
+    def insert_camera(self, cameraName: str) -> None:
+        """ Insert a camera, returns when it is fully inserted.
+        Advanced cameras only (Ceta, Falcon).
+
+        :param str cameraName: Camera name
+        """
+        self.__move_camera(cameraName, insert=True)
+
+    def retract_camera(self, cameraName: str) -> None:
+        """ Retract a camera, returns when it is fully retracted.
+        Advanced cameras only (Ceta, Falcon).
+
+        :param str cameraName: Camera name
+        """
+        self.__move_camera(cameraName, insert=False)
+
+    def __move_camera(self, cameraName: str, insert: bool) -> None:
+        if not self.__client.has_advanced_iface:
+            raise NotImplementedError("Advanced scripting is not available")
+
+        body = RequestBody(attr=self.__id_adv + ".Cameras",
+                           obj_cls=AcquisitionObj,
+                           obj_method="move_camera",
+                           cameraName=cameraName,
+                           insert=insert)
+        self.__client.call(method="exec_special", body=body)
+        logging.info("Camera %s %s", cameraName, "inserted" if insert else "retracted")
 
     def acquire_stem_image(self,
                            cameraName: str,

@@ -16,7 +16,7 @@ class CalGetterPlugin:
             try:
                 if self.cg_iface.IsConnected:
                     return True
-            except:
+            except Exception:
                 pass
 
             time.sleep(1)
@@ -59,6 +59,9 @@ class CalGetterPlugin:
 
     def get_reference_camera(self) -> str:
         """ Returns the reference camera name."""
+        if not hasattr(self.cg_iface, "GetReferenceCameraName"):
+            raise NotImplementedError("GetReferenceCameraName is not "
+                                      "available in this CalGetter version")
         return self.cg_iface.GetReferenceCameraName()
 
     def get_camera_pixel_size(self, camera: str) -> float:
@@ -139,6 +142,8 @@ class CalGetterPlugin:
 
         assert input_matrix.ndim == 2
 
+        # Voutx/Vouty are [out] on some servers and [in, out] on others,
+        # so pass the parameters after them by name
         x_out, y_out = self.cg_iface.BasicTransform(
             transform_type,
             input_matrix[0, 0],
@@ -148,6 +153,5 @@ class CalGetterPlugin:
             input_matrix[1, 1],
             input_matrix[1, 2],
             x, y,
-            0, 0,
-            x_ref, y_ref)
+            Refx=x_ref, Refy=y_ref)
         return x_out, y_out

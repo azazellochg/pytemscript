@@ -68,7 +68,7 @@ class Vector:
         """Validate that the vector's values are within the set limits."""
         if self.has_limits:
             if any(v < self.__min or v > self.__max for v in self.get()):
-                msg = "One or more values (%s) are outside of range (%f, %f)" % (self.get(), self.x, self.y)
+                msg = "One or more values (%s) are outside of range (%f, %f)" % (self.get(), self.__min, self.__max)
                 logging.error(msg)
                 raise ValueError(msg)
 
@@ -202,7 +202,7 @@ class Image:
 
         :param fn: Filepath
         :type fn: Path or str
-        :param bool thumbnail: Create a 512px-wide 8-bit thumbnail, height is adjusted to keep the aspect ratio. Only for non-MRC formats
+        :param bool thumbnail: Create a 512px-wide 8-bit thumbnail, height is adjusted to keep the aspect ratio. Only for non-MRC formats, required for jpg
         :param bool overwrite: Overwrite existing file
         """
         fn = os.path.abspath(fn)
@@ -211,11 +211,14 @@ class Image:
         if ext == ".mrc":
             import mrcfile
             with mrcfile.new(fn, overwrite=overwrite) as mrc:
+                mrc.set_data(self.data)
+                # voxel size is derived from the data dimensions, so set it after the data
                 if 'PixelSize.Width' in self.metadata:
                     mrc.voxel_size = float(self.metadata['PixelSize.Width']) * 1e10
-                mrc.set_data(self.data)
 
         elif ext in [".tiff", ".tif", ".png", ".jpg"]:
+            if ext == ".jpg" and not thumbnail:
+                raise ValueError("JPEG cannot store 16-bit images, use thumbnail=True")
             if os.path.exists(fn) and not overwrite:
                 raise FileExistsError("File %s already exists, use overwrite flag" % fn)
 
@@ -223,8 +226,11 @@ class Image:
             data = self.data.copy()
 
             if thumbnail:
-                # create an 8-bit thumbnail
-                pil_image = PilImage.fromarray(data, mode='L')
+                # create an 8-bit thumbnail, contrast from 1-99 percentiles
+                low, high = np.percentile(data, (1, 99))
+                data = np.clip((data.astype(np.float32) - low) * 255.0 / max(high - low, 1),
+                               0, 255).astype(np.uint8)
+                pil_image = PilImage.fromarray(data)
                 height, width = data.shape
                 if width < height:
                     width = max(round(width * 512 / height), 1)
@@ -233,9 +239,11 @@ class Image:
                     height = max(round(height * 512 / width), 1)
                     thumbnail_size = (512, height)
 
-                pil_image.thumbnail(size=thumbnail_size, resample=PilImage.Resampling.LANCZOS)
+                pil_image.thumbnail(size=thumbnail_size, resample=PilImage.LANCZOS)
             else:
-                pil_image = PilImage.fromarray(data, mode='I;16')
+                # fromarray maps uint16 to I;16 in new Pillow but to 32-bit I in old
+                pil_image = PilImage.frombytes("I;16", (data.shape[1], data.shape[0]),
+                                               data.astype("<u2").tobytes())
 
             # create tiff tags
             if ext in [".tif", ".tiff"] and not thumbnail:
@@ -269,7 +277,7 @@ class StageObj(SpecialObj):
             method: str = "MoveTo",
             **kwargs) -> None:
         """ Execute stage move to a new position. """
-        if method not in ["MoveTo", "GoTo", "GoToWithSpeed"]:
+        if method not in ["MoveTo", "Goto", "GotoWithSpeed"]:
             raise NotImplementedError("Method %s is not implemented" % method)
 
         pos = self.com_object.Position
@@ -285,9 +293,6 @@ class StageObj(SpecialObj):
         """ The current position of the stage/piezo stage (x,y,z in um).
         Set a and b to True if you want to retrieve them as well.
         x,y,z are in um and a,b in deg
-
-        If retrieving velocity, return the speed of the piezo stage instead.
-        x,y,z are in um/s and a,b in deg/s
         """
         pos = OrderedDict((key, getattr(self.com_object, key.upper()) * 1e6) for key in 'xyz')
         if a:
@@ -297,6 +302,12 @@ class StageObj(SpecialObj):
             pos['b'] = math.degrees(self.com_object.B)
 
         return pos
+
+    def get_piezo_range(self) -> Tuple[Dict, Dict]:
+        """ Returns min and max piezo stage positions (x,y,z in um). """
+        pos_min, pos_max = self.com_object.GetPositionRange()
+        return tuple(OrderedDict((key, getattr(p, key.upper()) * 1e6) for key in 'xyz')
+                     for p in (pos_min, pos_max))
 
     def limits(self) -> Dict:
         """ Returns a dict with stage move limits. """

@@ -168,7 +168,7 @@ class Illumination:
     def convergence_angle(self) -> float:
         """ Convergence angle. Works only on 3-condenser lens systems in probe mode. """
         if not self.__has_3cond:
-            raise NotImplementedError("Probe defocus exists only on 3-condenser lens systems.")
+            raise NotImplementedError("Convergence angle exists only on 3-condenser lens systems.")
         if self.condenser_mode == CondenserMode.PROBE.name:
             body = RequestBody(attr=self.__id + ".ConvergenceAngle", validator=float)
             return self.__client.call(method="get", body=body)
@@ -194,7 +194,7 @@ class Illumination:
             body = RequestBody(attr=self.__id + ".C3ImageDistanceParallelOffset", validator=float)
             return self.__client.call(method="get", body=body)
         else:
-            raise RuntimeError("Condenser is not in Probe mode.")
+            raise RuntimeError("Condenser is not in PARALLEL mode.")
 
     @C3ImageDistanceParallelOffset.setter
     def C3ImageDistanceParallelOffset(self, value: float) -> None:

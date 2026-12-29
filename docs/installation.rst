@@ -16,7 +16,6 @@ Requirements for this package:
     * mrcfile (to save MRC files)
     * numpy
     * pillow (to save non-MRC files)
-    * imageio (optional, to speed up image acquisition)
 
 Online installation on Windows
 ##############################

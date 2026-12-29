@@ -66,7 +66,8 @@ class StageHolderType(IntEnum):
     NONE = 0
     SINGLE_TILT = 1
     DOUBLE_TILT = 2
-    INVALD = 4
+    INVALID = 4
+    INVALD = 4  # deprecated alias
     POLARA = 5
     DUAL_AXIS = 6
     ROTATION_AXIS = 7

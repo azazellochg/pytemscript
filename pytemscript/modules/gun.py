@@ -1,6 +1,5 @@
 from functools import lru_cache
 import logging
-import time
 from typing import Tuple, Union, List
 
 from ..utils.misc import RequestBody
@@ -44,13 +43,15 @@ class GunObj(SpecialObj):
 
 class Gun:
     """ Gun functions. """
-    __slots__ = ("__client", "__id", "__id_adv", "__err_msg_gun1", "__err_msg_cfeg")
+    __slots__ = ("__client", "__id", "__id_adv", "__err_msg_gun1",
+                 "__err_msg_source", "__err_msg_cfeg")
 
     def __init__(self, client):
         self.__client = client
         self.__id = "tem.Gun"
         self.__id_adv = "tem_adv.Source"
-        self.__err_msg_cfeg = "Source/C-FEG interface is not available"
+        self.__err_msg_source = "Source interface is not available"
+        self.__err_msg_cfeg = "Cold FEG interface is not available"
 
     @property
     @lru_cache(maxsize=1)
@@ -67,6 +68,19 @@ class Gun:
         body = RequestBody(attr=self.__id_adv + ".State", validator=bool)
 
         return self.__client.call(method="has", body=body)
+
+    @property
+    @lru_cache(maxsize=1)
+    def __has_cfeg(self) -> bool:
+        """ Source.Flashing is a null object unless the emitter is a cold FEG. """
+        body = RequestBody(attr=self.__id_adv + ".Flashing", validator=bool)
+
+        return self.__has_source and self.__client.call(method="has", body=body)
+
+    @property
+    def is_cold_feg(self) -> bool:
+        """ Returns True if the electron source is a cold FEG. """
+        return self.__has_cfeg
 
     @property
     def shift(self) -> Vector:
@@ -102,6 +116,10 @@ class Gun:
     def tilt(self, vector: Union[Vector, List[float], Tuple[float, float]]) -> None:
         value = Vector.convert_to(vector)
         value.set_limits(-1.0, 1.0)
+
+        blanked = RequestBody(attr="tem.Illumination.BeamBlanked", validator=bool)
+        if self.__client.call(method="get", body=blanked):
+            raise RuntimeError("Gun tilt cannot be changed while the beam is blanked")
 
         body = RequestBody(attr=self.__id + ".Tilt", value=value)
         self.__client.call(method="set", body=body)
@@ -154,7 +172,7 @@ class Gun:
             result = self.__client.call(method="get", body=body)
             return FegState(result).name
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     @property
     def ht_state(self) -> str:
@@ -172,13 +190,18 @@ class Gun:
 
     @ht_state.setter
     def ht_state(self, value: HighTensionState) -> None:
+        if value == HighTensionState.DISABLED:
+            raise ValueError("HT can only be disabled with the button on the on/off panel")
         body = RequestBody(attr=self.__id + ".HTState", value=value)
         self.__client.call(method="set", body=body)
 
     @property
     def voltage(self) -> float:
         """ The value of the HT setting as displayed in the TEM user
-        interface. Units: kVolts. (read/write)
+        interface. Units: kVolts. Returns 0.0 if HT is not on. (read/write)
+
+        Setting requires HT to be enabled and returns once the command is
+        delivered, ramping to the new value may take considerable time.
         """
         body = RequestBody(attr=self.__id + ".HTState", validator=int)
         state = self.__client.call(method="get", body=body)
@@ -191,20 +214,19 @@ class Gun:
 
     @voltage.setter
     def voltage(self, value: float) -> None:
+        state = RequestBody(attr=self.__id + ".HTState", validator=int)
+        if self.__client.call(method="get", body=state) == HighTensionState.DISABLED:
+            raise RuntimeError("HT is disabled, enable it with the button on the on/off panel")
+
         voltage_max = self.voltage_max
         if not (0.0 <= float(value) <= voltage_max):
             raise ValueError("%s is outside of range 0.0-%s" % (value, voltage_max))
 
         body = RequestBody(attr=self.__id + ".HTValue", value=float(value) * 1000)
         self.__client.call(method="set", body=body)
-
-        while True:
-            body = RequestBody(attr=self.__id + ".HTValue", validator=float)
-            if self.__client.call(method="get", body=body) == float(value) * 1000:
-                logging.info("Changing HT voltage complete.")
-                break
-            else:
-                time.sleep(10)
+        # HTValue is the setting, the actual HT cannot be read back via scripting
+        logging.warning("HT set to %s kV, ramping to the new value may take "
+                        "considerable time", value)
 
     @property
     def voltage_max(self) -> float:
@@ -215,7 +237,7 @@ class Gun:
     @property
     def beam_current(self) -> float:
         """ Returns the C-FEG beam current in nanoAmperes. """
-        if self.__has_source:
+        if self.__has_cfeg:
             body = RequestBody(attr=self.__id_adv + ".BeamCurrent", validator=float)
             return self.__client.call(method="get", body=body) * 1e9
         else:
@@ -228,7 +250,7 @@ class Gun:
             body = RequestBody(attr=self.__id_adv + ".ExtractorVoltage", validator=float)
             return self.__client.call(method="get", body=body)
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     @property
     def gun_lens(self) -> Tuple[int, int]:
@@ -239,14 +261,14 @@ class Gun:
             return (self.__client.call(method="get", body=coarse),
                     self.__client.call(method="get", body=fine))
         else:
-            raise NotImplementedError(self.__err_msg_cfeg)
+            raise NotImplementedError(self.__err_msg_source)
 
     def do_flashing(self, flash_type: FegFlashingType) -> None:
         """ Perform cold FEG flashing.
 
         :param FegFlashingType flash_type:
         """
-        if not self.__has_source:
+        if not self.__has_cfeg:
             raise NotImplementedError(self.__err_msg_cfeg)
 
         if self.is_flashing_advised(flash_type):
@@ -255,14 +277,14 @@ class Gun:
                                   arg=flash_type)
             self.__client.call(method="exec", body=doflash)
         else:
-            raise Warning("Flashing type %s is not advised" % flash_type)
+            raise RuntimeError("Flashing type %s is not advised" % flash_type)
 
     def is_flashing_advised(self, flash_type: FegFlashingType) -> bool:
         """ Check if cold FEG flashing is advised.
 
         :param FegFlashingType flash_type:
         """
-        if not self.__has_source:
+        if not self.__has_cfeg:
             raise NotImplementedError(self.__err_msg_cfeg)
 
         body = RequestBody(attr=self.__id_adv + ".Flashing.IsFlashingAdvised()",

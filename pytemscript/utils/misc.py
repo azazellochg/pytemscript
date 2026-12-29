@@ -133,23 +133,25 @@ def convert_image(obj,
     from pytemscript.modules import Image
 
     if use_asfile:
-        # Save into a temp file and read into numpy
-        try:
-            import imageio
-        except ImportError:
-            raise ImportError("imageio library not found, you cannot use "
-                              "use_asfile kwarg.")
-        fn = r"C:/temp.tif"
-        if os.path.exists(fn):
-            os.remove(fn)
-        obj.SaveToFile(fn) if advanced else obj.AsFile(fn, 0)
-        data = imageio.imread(fn).astype("uint16")
+        # Save into a temp tif file and read into numpy
+        import tempfile
+        from PIL import Image as PilImage
+        fd, fn = tempfile.mkstemp(suffix=".tif")
+        os.close(fd)
         os.remove(fn)
+        try:
+            # advanced SaveToFile writes tif only for a .tif name, raw otherwise
+            obj.SaveToFile(fn) if advanced else obj.AsFile(fn, 0)
+            with PilImage.open(fn) as pil_image:
+                data = np.array(pil_image)
+        finally:
+            if os.path.exists(fn):
+                os.remove(fn)
 
     elif use_variant:
         # TecnaiCCD plugin: obj is a variant, convert to numpy
         # Also, transpose is required to match TIA orientation
-        data = np.array(obj, dtype="uint16").T
+        data = np.array(obj).T
 
     else:
         # Convert to a safearray and then to numpy
@@ -157,7 +159,10 @@ def convert_image(obj,
         with safearray_as_ndarray:
             # AsSafeArray always returns int32 array
             # Also, transpose is required to match TIA orientation
-            data = obj.AsSafeArray.astype("uint16").T
+            data = obj.AsSafeArray.T
+
+    # dark/gain corrected images can have negative pixels, which would wrap around
+    data = np.clip(data, 0, 65535).astype("uint16")
 
     name = name or obj.Name
 

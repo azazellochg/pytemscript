@@ -137,7 +137,8 @@ def main(argv: Optional[List] = None) -> None:
         "EF-CCD": {"exp_time": 2.0, "binning": 1},
     }
     acq_csa_params = {
-        "BM-Falcon": {"exp_time": 3.0, "binning": 1, "align_image": True,
+        # alignment needs enough frames (Falcon 3EC: >= 190, i.e. ~5 s in counting)
+        "BM-Falcon": {"exp_time": 5.0, "binning": 1, "align_image": True,
                       "electron_counting": True, "save_frames": True, "group_frames": 2},
         "EF-Falcon": {"exp_time": 1.0, "binning": 1,
                       "electron_counting": True, "save_frames": True, "group_frames": 2},

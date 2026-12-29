@@ -18,11 +18,11 @@ jobs:
       matrix:
         python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - name: Set up Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@v7
       with:
-        python-version: 3.12
+        python-version: '3.15'
     - name: Create a conda env called test with a specific python version
       uses: conda-incubator/setup-miniconda@v4
       with:
