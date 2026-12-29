@@ -142,6 +142,8 @@ class CalGetterPlugin:
 
         assert input_matrix.ndim == 2
 
+        # Voutx/Vouty are [out] on some servers and [in, out] on others,
+        # so pass the parameters after them by name
         x_out, y_out = self.cg_iface.BasicTransform(
             transform_type,
             input_matrix[0, 0],
@@ -151,5 +153,5 @@ class CalGetterPlugin:
             input_matrix[1, 1],
             input_matrix[1, 2],
             x, y,
-            x_ref, y_ref)
+            Refx=x_ref, Refy=y_ref)
         return x_out, y_out

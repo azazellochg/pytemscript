@@ -211,9 +211,10 @@ class Image:
         if ext == ".mrc":
             import mrcfile
             with mrcfile.new(fn, overwrite=overwrite) as mrc:
+                mrc.set_data(self.data)
+                # voxel size is derived from the data dimensions, so set it after the data
                 if 'PixelSize.Width' in self.metadata:
                     mrc.voxel_size = float(self.metadata['PixelSize.Width']) * 1e10
-                mrc.set_data(self.data)
 
         elif ext in [".tiff", ".tif", ".png", ".jpg"]:
             if ext == ".jpg" and not thumbnail:

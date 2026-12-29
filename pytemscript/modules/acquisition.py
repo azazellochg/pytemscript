@@ -158,6 +158,10 @@ class AcquisitionObj(SpecialObj):
             #self.com_object.CameraSingleAcquisition.Wait()
             image = convert_image(img, name=cameraName, advanced=True, **kwargs)
             t2 = time.time()
+            # the camera silently skips alignment if there are too few frames
+            if kwargs.get('align_image') and image.metadata.get('AlignIntegratedImage') == 'FALSE':
+                logging.warning("Camera did not align the image, the exposure may be too short "
+                                "(e.g. Falcon 3EC needs at least 190 frames)")
             logging.debug("\tAcquisition took %f s" % (t1 - t0))
             logging.debug("\tConverting image took %f s" % (t2 - t1))
             return image
@@ -533,7 +537,7 @@ class Acquisition:
         :keyword AcqShutterMode shutter_mode: CCD shutter mode
         :keyword float pre_exp_time: The pre-exposure time in seconds. Requires shutter_mode BOTH, sets exposure_mode to PRE_EXPOSURE.
         :keyword float pre_exp_pause_time: The time delay after pre-exposure and before the actual CCD exposure in seconds. Requires pre_exp_time, sets exposure_mode to PRE_EXPOSURE_PAUSE.
-        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Default False. Advanced cameras only.
+        :keyword bool align_image: Whether frame alignment (i.e. drift correction) is to be applied to the final image as well as the intermediate images. Default False. The camera skips it if there are too few frames, check AlignIntegratedImage in the image metadata. Advanced cameras only.
         :keyword bool electron_counting: Use counting mode. Default False. Advanced cameras only.
         :keyword bool eer: Use EER mode, requires electron_counting=True. Advanced cameras only.
         :keyword bool save_frames: Use to save movies. Advanced cameras only.

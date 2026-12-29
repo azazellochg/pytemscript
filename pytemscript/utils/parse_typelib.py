@@ -35,7 +35,7 @@ INVKIND_NAMES = {
     ti.INVOKE_PROPERTYPUTREF: "putref"
 }
 
-PARAMFLAG_FOUT, PARAMFLAG_FRETVAL, PARAMFLAG_FOPT = 2, 8, 16
+PARAMFLAG_FIN, PARAMFLAG_FOUT, PARAMFLAG_FRETVAL, PARAMFLAG_FOPT = 1, 2, 8, 16
 VAR_CONST, VARFLAG_FREADONLY = 2, 1
 
 
@@ -162,7 +162,10 @@ def parse_interface(tinfo, attr) -> list:
                 ret = ptype[:-1] if ptype.endswith("*") else ptype
                 continue
             pname = names[k + 1] if k + 1 < len(names) else "value"
-            prefix = "[out] " if flags & PARAMFLAG_FOUT else ""
+            if flags & PARAMFLAG_FOUT:
+                prefix = "[in, out] " if flags & PARAMFLAG_FIN else "[out] "
+            else:
+                prefix = ""
             suffix = "=opt" if flags & PARAMFLAG_FOPT else ""
             params.append("%s%s %s%s" % (prefix, ptype, pname, suffix))
 
