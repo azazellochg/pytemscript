@@ -1,6 +1,30 @@
 Changelog
 =========
 
+Version 3.0.2
+^^^^^^^^^^^^^
+
+* New: ``is_acquiring``, ``wait_for_frames()``, ``stop_recording()``, ``insert_camera()``, ``retract_camera()`` and a ``wait`` option for advanced camera acquisitions
+* New: ``gun.is_cold_feg``; beam current and flashing now only work on a cold FEG
+* New: piezo stage ``go_to()`` and jogging
+* Movies: the last fraction is no longer dropped, the number of fractions is checked, and the acquisition is retried when the camera adjusts the number of frames
+* Advanced cameras: counting and frame alignment are applied on every acquisition; a warning is shown when the camera skips alignment, and stale drift metadata is removed
+* Saved images: negative pixels are clipped instead of wrapping around, MRC files store the pixel size, thumbnails have proper contrast, TIFF/PNG are 16-bit with old and new Pillow, JPEG requires a thumbnail
+* ``use_asfile`` no longer needs imageio
+* Low Dose state changes wait until the switch is complete
+* Unlicensed or missing features (user door, temperature control, autoloader, energy filter, user buttons) are reported as unavailable instead of raising COM errors
+* Fixed possible hangs in the stage wait and HT voltage setter; relative stage moves work on holders without beta
+* CCD pre-exposure settings are validated and the shutter mode is restored after errors
+* TecnaiCCD: fixed camera selection and size, clear error with an old Digital Micrograph
+* CalGetter: fixed ``basic_transform`` on newer servers, clear error on old versions
+* Vacuum gauges are refreshed before reading; gauges that are not fitted are reported as invalid
+* The magnification table scan restores the previous microscope state
+* Fixed film camera date format and manual exposure
+* Remote client accepts ``useLD`` and ``useTecnaiCCD``
+* Removed the Falcon blanker warning
+* Tests are now part of the package and use the microscope's own cameras
+* Many smaller fixes of checks and error messages
+
 Version 3.0
 ^^^^^^^^^^^
 
